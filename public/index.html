@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChainlyBank — Perbankan Digital Chainly</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: #EEF4FB; color: #0B1F3A; }
+  header { background: #005BAC; color: #fff; padding: 56px 24px 44px; }
+  header .wrap, main .wrap { max-width: 880px; margin: 0 auto; }
+  .logo { font-size: 15px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+          opacity: .85; }
+  h1 { font-size: clamp(32px, 6vw, 52px); margin: 10px 0 12px; line-height: 1.08; }
+  header p { font-size: 18px; line-height: 1.55; margin: 0; max-width: 620px; opacity: .94; }
+  main { padding: 32px 24px 64px; }
+  .card { background: #fff; border: 1px solid #D7E4F2; border-radius: 16px;
+          padding: 24px; margin-bottom: 20px; }
+  h2 { margin: 0 0 12px; font-size: 20px; color: #005BAC; }
+  p, li { line-height: 1.6; }
+  code { background: #EEF4FB; border: 1px solid #D7E4F2; border-radius: 6px;
+         padding: 1px 6px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td { padding: 8px 6px; border-bottom: 1px solid #E6EEF7; vertical-align: top; }
+  td:first-child { white-space: nowrap; width: 1%; padding-right: 16px; }
+  .warn { background: #FFF7E6; border-color: #F0D9A8; }
+  .warn h2 { color: #8A5A00; }
+  a { color: #005BAC; }
+  footer { text-align: center; color: #5A718C; font-size: 14px; padding-bottom: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="logo">ChainlyBank</div>
+    <h1>Bank digital untuk semua aplikasi Chainly.</h1>
+    <p>Buka rekening lewat verifikasi KYC, terima kartu debit virtual, transfer,
+       top up, bayar tagihan, dan bayar pakai QRIS — semuanya dari satu akun ChainlyID.</p>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <section class="card warn">
+      <h2>Demo portofolio — bukan bank sungguhan</h2>
+      <p>ChainlyBank adalah proyek demo. Semua cabang, saldo, dan transaksi bersifat fiktif.
+         <strong>Jangan pernah memasukkan NIK, foto KTP, atau data pribadi asli.</strong>
+         NIK yang dimasukkan hanya disimpan sebagai 4 digit terakhir + hash SHA-256,
+         dan foto KTP tidak pernah disimpan (metadata nama berkas saja).</p>
+    </section>
+
+    <section class="card">
+      <h2>Akun demo</h2>
+      <table>
+        <tr><td>Nasabah</td><td><code>demo@chainlybank.id</code> / <code>chainlybank-demo</code>
+            (sudah KYC, PIN transaksi <code>123456</code>)</td></tr>
+        <tr><td>Admin</td><td><code>admin@chainlybank.id</code> / <code>chainlybank-admin</code></td></tr>
+      </table>
+      <p>Atau masuk dengan ChainlyID: <code>POST /api/auth/chainlyid</code> dengan
+         <code>{ "email": "...", "name": "..." }</code> (kontrak demo).</p>
+    </section>
+
+    <section class="card">
+      <h2>API</h2>
+      <table>
+        <tr><td><code>GET /api/health</code></td><td>Status layanan</td></tr>
+        <tr><td><code>GET /api/branches?q=</code></td><td>Daftar &amp; pencarian cabang (kode 3 digit)</td></tr>
+        <tr><td><code>POST /api/auth/register</code></td><td>Daftar akun</td></tr>
+        <tr><td><code>POST /api/auth/login</code></td><td>Masuk</td></tr>
+        <tr><td><code>POST /api/auth/chainlyid</code></td><td>Masuk dengan ChainlyID (demo)</td></tr>
+        <tr><td><code>GET /api/me</code></td><td>Profil, status KYC &amp; rekening</td></tr>
+        <tr><td><code>POST /api/kyc</code></td><td>Verifikasi KYC &amp; buka rekening</td></tr>
+        <tr><td><code>GET /api/account</code></td><td>Saldo &amp; nomor rekening</td></tr>
+        <tr><td><code>POST /api/transfer</code></td><td>Transfer (gratis sesama ChainlyBank, Rp6.500 antarbank)</td></tr>
+        <tr><td><code>POST /api/topup</code></td><td>Top up saldo</td></tr>
+        <tr><td><code>POST /api/payments</code></td><td>Pulsa, listrik, BPJS, internet</td></tr>
+        <tr><td><code>POST /api/qris/pay</code></td><td>Pembayaran QRIS</td></tr>
+        <tr><td><code>GET /api/transactions?type=</code></td><td>Riwayat transaksi</td></tr>
+        <tr><td><code>GET /api/cards</code></td><td>Kartu virtual &amp; fisik (tersamar)</td></tr>
+        <tr><td><code>POST /api/cards/virtual/reveal</code></td><td>Lihat nomor kartu virtual (PIN)</td></tr>
+        <tr><td><code>POST /api/cards/physical</code></td><td>Ajukan kartu fisik</td></tr>
+      </table>
+      <p>Dokumentasi lengkap ada di <code>README.md</code> pada repositori.</p>
+    </section>
+
+    <section class="card">
+      <h2>Nomor rekening</h2>
+      <p>10 digit angka: kode cabang (3 digit) + 6 digit acak + 1 digit pemeriksa Luhn.
+         Contoh cabang Jakarta Sudirman (101): <code>1012345672</code> —
+         tiga digit pertama selalu menunjukkan cabang pembuka rekening.</p>
+    </section>
+  </div>
+</main>
+<footer>ChainlyBank © 2026 Zico Marchellino Sinaga — proyek demo portofolio.</footer>
+</body>
+</html>

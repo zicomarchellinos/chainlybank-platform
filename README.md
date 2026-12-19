@@ -1,0 +1,194 @@
+# ChainlyBank
+
+Indonesian digital banking demo (MyBCA-style, blue `#005BAC`) in the Chainly
+ecosystem: register or sign in with ChainlyID, complete a simulated KYC to
+open an account at a chosen branch, get a virtual debit card, request a
+physical card, then transfer, top up, pay bills and pay with QRIS.
+
+Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
+`node:sqlite`. No build step.
+
+> **Demo only — not a real bank.** Every branch, balance and transaction is
+> fictional. **Never enter a real NIK, KTP photo or personal data.** See the
+> KYC privacy note below.
+
+## Features
+
+- **Auth** — email/password registration & login (scrypt-hashed passwords,
+  HMAC-signed HttpOnly session cookie), plus a ChainlyID SSO demo contract
+  that auto-provisions an account.
+- **Branches** — 12 fictional branches with 3-digit codes, searchable.
+- **KYC onboarding** — personal data, address, NIK, KTP photo metadata,
+  occupation/income, account purpose, branch choice, face verification flag
+  and a 6-digit transaction PIN. Simulated instant approval opens the
+  account with a Rp5.000.000 demo balance and issues a virtual debit card.
+- **Account numbers** — numeric only, 10 digits:
+  `branch code (3) + 6 random digits + Luhn check digit`, unique in the DB
+  (collision retry). Example: branch `101` → `1012345672`.
+- **Banking** — balance/account view, transfers (Rp0 same-bank, Rp6.500
+  other banks), top-up, bill payments (pulsa, listrik, BPJS, internet) and
+  QRIS payments. All money is integer rupiah; every movement is recorded
+  with its running balance inside a SQLite transaction. PIN required for
+  money-out operations.
+- **Virtual debit card** — issued on KYC approval (and seeded for the demo
+  user): 16-digit Luhn-valid number, expiry MM/YY (+4 years), 3-digit CVV,
+  cardholder name from KYC. Masked everywhere except the PIN-gated reveal
+  endpoint. Freeze/unfreeze and daily/online limits.
+- **Physical card request** — three designs, courier delivery (address
+  prefilled from KYC) or branch pickup (defaults to the KYC branch), with a
+  status timeline `diajukan → dicetak → dikirim → diterima → aktif`.
+- **Security basics** — `nosniff`, CSP `default-src 'self'`, JSON errors,
+  scrypt-hashed passwords and PINs.
+
+## Run
+
+```bash
+npm install
+npm start          # http://localhost:3000
+npm run dev        # watch mode
+npm test           # node:test + fetch against an ephemeral port
+npm run seed       # create/seed data/chainlybank.db (idempotent)
+```
+
+Configuration via environment (see `.env.example`): `PORT`,
+`SESSION_SECRET`, `CHAINLYBANK_DB`.
+
+## Demo credentials
+
+| Role | Email | Password | Notes |
+| --- | --- | --- | --- |
+| Customer | `demo@chainlybank.id` | `chainlybank-demo` | Already KYC-approved, account at Jakarta Sudirman (101), balance Rp5.000.000, seeded history, virtual card. Transaction PIN: `123456` |
+| Admin | `admin@chainlybank.id` | `chainlybank-admin` | Admin role account |
+
+ChainlyID demo login: `POST /api/auth/chainlyid` with
+`{ "email": "you@chainly.id", "name": "Your Name" }` auto-provisions or logs
+in the matching user. **This is a demo contract only** — production must
+verify an OIDC ID token issued by the ChainlyID IdP (signature, `iss`/`aud`/
+`exp`, PKCE code exchange) and never trust a bare email from the client.
+
+## API
+
+All responses are JSON. Errors look like `{ "error": "...", "fields": { ... } }`
+for validation failures. Auth uses the `chainlybank_session` HttpOnly cookie.
+
+| Method & path | Auth | Description |
+| --- | --- | --- |
+| `GET /api/health` | – | Service status |
+| `GET /api/branches?q=` | – | List/search branches (name, city, code) |
+| `POST /api/auth/register` | – | `{ name, email, password }` → 201 + session |
+| `POST /api/auth/login` | – | `{ email, password }` |
+| `POST /api/auth/logout` | – | Clear session |
+| `POST /api/auth/chainlyid` | – | `{ email, name }` demo SSO auto-provision/login |
+| `GET /api/me` | ✓ | Profile, KYC status, account (if any) |
+| `POST /api/kyc` | ✓ | Submit KYC → approved (simulated), account + virtual card created |
+| `GET /api/kyc/status` | ✓ | KYC status, masked NIK, account |
+| `GET /api/account` | ✓ + account | Balance, account number, branch, masked card |
+| `POST /api/transfer` | ✓ + account | `{ bank, destinationAccount, destinationName, amount, pin }`; fee Rp0 same-bank / Rp6.500 other |
+| `POST /api/topup` | ✓ + account | `{ amount, method }` |
+| `POST /api/payments` | ✓ + account | `{ type: pulsa\|listrik\|bpjs\|internet, customerId, amount, pin }` |
+| `POST /api/qris/pay` | ✓ + account | `{ merchant, amount, pin }` |
+| `GET /api/transactions?type=` | ✓ + account | History, newest first, with running balance; filter by `opening\|transfer\|topup\|payment\|qris` |
+| `GET /api/cards` | ✓ + account | Virtual card (masked) + physical card request (if any) |
+| `POST /api/cards/virtual/reveal` | ✓ + account | `{ pin }` → full number, expiry, CVV (demo) |
+| `POST /api/cards/virtual/freeze` | ✓ + account | `{ frozen: boolean }` |
+| `PATCH /api/cards/virtual/limits` | ✓ + account | `{ dailyLimit, onlineLimit }` — daily Rp100.000–Rp50.000.000, online Rp0–Rp25.000.000, online ≤ daily |
+| `POST /api/cards/physical` | ✓ + account | `{ design, deliveryMethod, address?, branchCode? }` |
+| `POST /api/cards/physical/advance` | ✓ + account | **Demo only:** advance status one step (`diajukan → dicetak → dikirim → diterima`) |
+| `POST /api/cards/physical/activate` | ✓ + account | `{ pin }`, only when status is `diterima` → `aktif` |
+
+### KYC request body
+
+```json
+{
+  "fullName": "Rina Amelia",
+  "birthDate": "1995-05-17",
+  "phone": "081298765432",
+  "address": {
+    "street": "Jl. Kenanga No. 8", "rtRw": "003/005",
+    "kelurahan": "Margahayu", "kecamatan": "Bekasi Timur",
+    "city": "Bekasi", "province": "Jawa Barat", "postalCode": "17113"
+  },
+  "nik": "3275015705950002",
+  "ktpPhotoName": "ktp-rina.jpg",
+  "occupation": "Desainer Grafis",
+  "incomeSource": "Gaji",
+  "incomeRange": "Rp5-10 juta",
+  "accountPurpose": "Tabungan & transaksi harian",
+  "branchCode": "201",
+  "faceVerified": true,
+  "pin": "246810"
+}
+```
+
+Validation: NIK exactly 16 digits, PIN exactly 6 digits, branch must exist,
+`faceVerified` must be `true`, Indonesian mobile number, 5-digit postal code.
+Failures return `400` with per-field errors; a second KYC for a user who
+already has an account returns `409`.
+
+### Cards
+
+- **Virtual card** is issued automatically on KYC approval. Responses only
+  ever show the masked number (`5425 **** **** 1234`) except
+  `POST /api/cards/virtual/reveal`, which requires the account PIN and
+  returns the 16-digit number, expiry and CVV. Status is `active`/`frozen`;
+  limits default to Rp10.000.000/day and Rp5.000.000 online.
+- **Physical card**: designs `biru-klasik`, `biru-gradasi`, `hitam-premium`;
+  delivery `kurir` (address required, prefilled from the KYC address when
+  omitted) or `cabang` (pickup branch, defaults to the KYC branch). One
+  physical card per customer — a duplicate request returns `409`. The
+  timeline records timestamps for `diajukan`, `dicetak`, `dikirim`,
+  `diterima`, `aktif`. `POST /api/cards/physical/advance` exists **for the
+  demo only** so the timeline can be shown without waiting days; in
+  production those transitions come from printer/courier/branch systems.
+  Activation requires status `diterima` and the account PIN.
+
+## KYC & card privacy note (demo)
+
+- The **raw NIK is never stored** — only its last 4 digits (display) and a
+  SHA-256 hash (duplicate checks). There is no `nik` column in the database.
+- The **KTP photo is never stored** — only its file name as metadata
+  (`ktpPhotoName`). No image upload endpoint exists.
+- Passwords and PINs are scrypt-hashed with random salts.
+- **Demo exception:** the full virtual/physical card number and CVV are
+  stored so the PIN-gated reveal endpoint can display them. A production
+  bank must tokenize the PAN in an HSM/vault and must never store the CVV
+  (PCI DSS).
+- Approval, face verification, balances and all money movement are
+  simulated. This is a portfolio project, not a licensed bank.
+
+## Branches
+
+| Code | Branch | City |
+| --- | --- | --- |
+| 101 | Jakarta Sudirman | Jakarta |
+| 102 | Jakarta Thamrin | Jakarta |
+| 201 | Bekasi | Bekasi |
+| 301 | Bandung Dago | Bandung |
+| 401 | Surabaya Tunjungan | Surabaya |
+| 501 | Semarang Pemuda | Semarang |
+| 502 | Yogyakarta Malioboro | Yogyakarta |
+| 601 | Medan Merdeka | Medan |
+| 602 | Palembang Sudirman | Palembang |
+| 701 | Makassar Pettarani | Makassar |
+| 801 | Denpasar Renon | Denpasar |
+| 802 | Balikpapan | Balikpapan |
+
+All branch names/addresses are fictional. The 3-digit code prefixes every
+account number opened at that branch.
+
+## Project structure
+
+```
+server.js            entry point
+src/app.js           createApp(dbPath) -> { app, db }, all routes
+src/db.js            schema, branches, account-number generation (Luhn)
+src/auth.js          scrypt password/PIN hashing, HMAC session cookie
+src/seed.js          demo/admin users, demo KYC/account/card/history
+public/index.html    landing page (blue #005BAC) with API docs + demo logins
+tests/               node:test suite (ephemeral port + temp DB)
+data/                SQLite database (gitignored)
+```
+
+## License
+
+MIT © 2026 Zico Marchellino Sinaga

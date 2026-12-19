@@ -1,0 +1,693 @@
+'use strict';
+const path = require('node:path');
+const crypto = require('node:crypto');
+const express = require('express');
+const { openDb, generateAccountNumber } = require('./db');
+const {
+  hashPassword, verifyPassword, hashPin, verifyPin,
+  setSessionCookie, clearSessionCookie, readSession,
+} = require('./auth');
+const {
+  seed, reference, OPENING_BALANCE,
+  generateCardNumber, maskCardNumber, cardExpiry, generateCvv, issueVirtualCard,
+} = require('./seed');
+
+const OTHER_BANK_FEE = 6500;
+const PAYMENT_TYPES = ['pulsa', 'listrik', 'bpjs', 'internet'];
+const CARD_DESIGNS = ['biru-klasik', 'biru-gradasi', 'hitam-premium'];
+const PHYSICAL_FLOW = ['diajukan', 'dicetak', 'dikirim', 'diterima', 'aktif'];
+
+function createApp(dbPath) {
+  const db = openDb(dbPath);
+  seed(db);
+  const app = express();
+  app.disable('x-powered-by');
+
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Content-Security-Policy',
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+      "base-uri 'self'; frame-ancestors 'none'");
+    next();
+  });
+  app.use(express.json({ limit: '100kb' }));
+
+  // ---------- helpers ----------
+  const publicUser = (u) => ({
+    id: u.id, name: u.name, email: u.email, role: u.role, provider: u.provider,
+  });
+  const getUser = (id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  const getAccount = (userId) =>
+    db.prepare('SELECT * FROM accounts WHERE user_id = ?').get(userId);
+  const getBranch = (code) =>
+    db.prepare('SELECT * FROM branches WHERE code = ?').get(String(code));
+  const getKyc = (userId) => db.prepare('SELECT * FROM kyc WHERE user_id = ?').get(userId);
+
+  function requireAuth(req, res, next) {
+    const session = readSession(req);
+    const user = session && getUser(session.uid);
+    if (!user) return res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
+    req.user = user;
+    next();
+  }
+  function requireAccount(req, res, next) {
+    const account = getAccount(req.user.id);
+    if (!account) {
+      return res.status(403).json({
+        error: 'Selesaikan verifikasi KYC untuk membuka rekening terlebih dahulu.',
+        code: 'KYC_REQUIRED',
+      });
+    }
+    req.account = account;
+    next();
+  }
+  const isEmail = (v) => typeof v === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+  const cleanEmail = (v) => String(v || '').trim().toLowerCase();
+  /** Integer rupiah > 0, or null. Rejects floats/strings with decimals. */
+  function validAmount(v) {
+    const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v;
+    return Number.isInteger(n) && n > 0 && n <= 1000000000000 ? n : null;
+  }
+  function checkPin(req, res) {
+    const pin = req.body && req.body.pin;
+    if (typeof pin !== 'string' || !/^\d{6}$/.test(pin) || !verifyPin(pin, req.account.pin_hash)) {
+      res.status(401).json({ error: 'PIN salah.' });
+      return false;
+    }
+    return true;
+  }
+  function accountView(account) {
+    const branch = getBranch(account.branch_code);
+    const virtual = db.prepare(
+      "SELECT * FROM cards WHERE user_id = ? AND type = 'virtual'").get(account.user_id);
+    return {
+      accountNumber: account.account_number,
+      balance: account.balance,
+      currency: 'IDR',
+      branch: branch && { code: branch.code, name: branch.name, city: branch.city },
+      cardNumberMasked: virtual ? virtual.card_number_masked : account.card_number_masked,
+      status: account.status,
+      createdAt: account.created_at,
+    };
+  }
+  function txView(tx) {
+    return {
+      id: tx.id, type: tx.type, direction: tx.direction,
+      amount: tx.amount, fee: tx.fee, total: tx.amount + tx.fee,
+      balanceAfter: tx.balance_after, description: tx.description,
+      counterparty: tx.counterparty, reference: tx.reference, createdAt: tx.created_at,
+    };
+  }
+  /**
+   * Atomically apply a debit/credit: re-read balance, check funds, update
+   * account and record the transaction with its running balance.
+   * Returns { tx, balance } or null when funds are insufficient.
+   */
+  function applyTransaction(accountId, { type, direction, amount, fee = 0, description, counterparty }) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const account = db.prepare('SELECT * FROM accounts WHERE id = ?').get(accountId);
+      const total = amount + fee;
+      if (direction === 'debit' && account.balance < total) {
+        db.exec('ROLLBACK');
+        return null;
+      }
+      const balance = direction === 'credit'
+        ? account.balance + amount : account.balance - total;
+      db.prepare('UPDATE accounts SET balance = ? WHERE id = ?').run(balance, accountId);
+      const info = db.prepare(`
+        INSERT INTO transactions (account_id, type, direction, amount, fee, balance_after,
+          description, counterparty, reference) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(accountId, type, direction, amount, fee, balance,
+          description || '', counterparty || '', reference());
+      const tx = db.prepare('SELECT * FROM transactions WHERE id = ?').get(info.lastInsertRowid);
+      db.exec('COMMIT');
+      return { tx, balance };
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+  const insufficient = (res) => res.status(400).json({
+    error: 'Saldo tidak cukup.', code: 'INSUFFICIENT_BALANCE',
+  });
+
+  // ---------- health & branches ----------
+  app.get('/api/health', (req, res) => {
+    res.json({ ok: true, app: 'ChainlyBank', status: 'ok' });
+  });
+
+  app.get('/api/branches', (req, res) => {
+    const q = String(req.query.q || '').trim().toLowerCase();
+    const rows = db.prepare('SELECT * FROM branches ORDER BY code').all();
+    const branches = q
+      ? rows.filter((b) => [b.code, b.name, b.city, b.address]
+          .some((f) => f.toLowerCase().includes(q)))
+      : rows;
+    res.json({ branches });
+  });
+
+  // ---------- auth ----------
+  app.post('/api/auth/register', (req, res) => {
+    const { name, email, password } = req.body || {};
+    const fields = {};
+    if (!name || String(name).trim().length < 3) fields.name = 'Nama minimal 3 karakter.';
+    if (!isEmail(email)) fields.email = 'Format email tidak valid.';
+    if (!password || String(password).length < 8) fields.password = 'Kata sandi minimal 8 karakter.';
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data tidak valid.', fields });
+    }
+    const clean = cleanEmail(email);
+    if (db.prepare('SELECT id FROM users WHERE email = ?').get(clean)) {
+      return res.status(409).json({ error: 'Email sudah terdaftar.' });
+    }
+    const info = db.prepare(
+      'INSERT INTO users (name, email, password_hash, role, provider) VALUES (?, ?, ?, ?, ?)')
+      .run(String(name).trim(), clean, hashPassword(password), 'customer', 'local');
+    const user = getUser(info.lastInsertRowid);
+    setSessionCookie(res, user);
+    res.status(201).json({ user: publicUser(user) });
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    const { email, password } = req.body || {};
+    const user = isEmail(email)
+      ? db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail(email)) : null;
+    if (!user || !verifyPassword(password || '', user.password_hash)) {
+      return res.status(401).json({ error: 'Email atau kata sandi salah.' });
+    }
+    setSessionCookie(res, user);
+    res.json({ user: publicUser(user) });
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  });
+
+  /**
+   * ChainlyID SSO — DEMO CONTRACT ONLY.
+   * The static demo posts { email, name } after its simulated ChainlyID
+   * consent screen; this endpoint auto-provisions (or logs in) the matching
+   * ChainlyBank user. In production this must instead verify an OIDC ID
+   * token issued by the ChainlyID IdP (signature, iss/aud/exp, PKCE code
+   * exchange) and never trust a bare email from the client.
+   */
+  app.post('/api/auth/chainlyid', (req, res) => {
+    const { email, name } = req.body || {};
+    if (!isEmail(email)) {
+      return res.status(400).json({
+        error: 'Data tidak valid.', fields: { email: 'Format email tidak valid.' },
+      });
+    }
+    const clean = cleanEmail(email);
+    let user = db.prepare('SELECT * FROM users WHERE email = ?').get(clean);
+    let provisioned = false;
+    if (!user) {
+      const displayName = name && String(name).trim().length >= 3
+        ? String(name).trim() : clean.split('@')[0];
+      const info = db.prepare(
+        'INSERT INTO users (name, email, password_hash, role, provider) VALUES (?, ?, ?, ?, ?)')
+        .run(displayName, clean,
+          hashPassword(crypto.randomBytes(32).toString('hex')), 'customer', 'chainlyid');
+      user = getUser(info.lastInsertRowid);
+      provisioned = true;
+    }
+    setSessionCookie(res, user);
+    res.json({ user: publicUser(user), provisioned, provider: 'chainlyid', simulated: true });
+  });
+
+  const me = (req, res) => {
+    const account = getAccount(req.user.id);
+    const kyc = getKyc(req.user.id);
+    res.json({
+      user: publicUser(req.user),
+      kycStatus: kyc ? kyc.status : 'none',
+      account: account ? accountView(account) : null,
+    });
+  };
+  app.get('/api/me', requireAuth, me);
+  app.get('/api/auth/me', requireAuth, me);
+
+  // ---------- KYC ----------
+  app.get('/api/kyc/status', requireAuth, (req, res) => {
+    const kyc = getKyc(req.user.id);
+    const account = getAccount(req.user.id);
+    if (!kyc) return res.json({ status: 'none', account: null });
+    res.json({
+      status: kyc.status,
+      fullName: kyc.full_name,
+      nikMasked: `************${kyc.nik_last4}`,
+      branchCode: kyc.branch_code,
+      faceVerified: Boolean(kyc.face_verified),
+      account: account ? accountView(account) : null,
+    });
+  });
+
+  app.post('/api/kyc', requireAuth, (req, res) => {
+    if (getAccount(req.user.id) || getKyc(req.user.id)) {
+      return res.status(409).json({ error: 'KYC sudah selesai; rekening Anda sudah aktif.' });
+    }
+    const b = req.body || {};
+    const addr = b.address || {};
+    const fields = {};
+    const need = (key, value, msg) => {
+      if (!value || !String(value).trim()) fields[key] = msg || 'Wajib diisi.';
+    };
+    if (!b.fullName || String(b.fullName).trim().length < 3) {
+      fields.fullName = 'Nama lengkap minimal 3 karakter.';
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.birthDate || '') ||
+        Number.isNaN(Date.parse(b.birthDate)) || Date.parse(b.birthDate) > Date.now()) {
+      fields.birthDate = 'Tanggal lahir tidak valid (format YYYY-MM-DD).';
+    }
+    const phone = String(b.phone || '').replace(/[\s-]/g, '');
+    if (!/^(\+62|62|0)8\d{7,12}$/.test(phone)) {
+      fields.phone = 'Nomor ponsel Indonesia tidak valid.';
+    }
+    for (const key of ['street', 'rtRw', 'kelurahan', 'kecamatan', 'city', 'province']) {
+      need(`address.${key}`, addr[key]);
+    }
+    if (!/^\d{5}$/.test(String(addr.postalCode || ''))) {
+      fields['address.postalCode'] = 'Kode pos harus 5 digit angka.';
+    }
+    // NIK: exactly 16 digits. Only last4 + SHA-256 hash are ever stored.
+    const nik = String(b.nik || '');
+    if (!/^\d{16}$/.test(nik)) fields.nik = 'NIK harus tepat 16 digit angka.';
+    need('ktpPhotoName', b.ktpPhotoName, 'Nama berkas foto KTP wajib diisi (metadata saja).');
+    need('occupation', b.occupation);
+    need('incomeSource', b.incomeSource);
+    need('incomeRange', b.incomeRange);
+    need('accountPurpose', b.accountPurpose);
+    const branchCode = String(b.branchCode || '').padStart(3, '0');
+    const branch = /^\d{3}$/.test(branchCode) ? getBranch(branchCode) : null;
+    if (!branch) fields.branchCode = 'Kode cabang tidak ditemukan.';
+    if (b.faceVerified !== true) {
+      fields.faceVerified = 'Verifikasi wajah harus berhasil (faceVerified: true).';
+    }
+    if (typeof b.pin !== 'string' || !/^\d{6}$/.test(b.pin)) {
+      fields.pin = 'PIN harus tepat 6 digit angka.';
+    }
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data KYC tidak valid.', fields });
+    }
+
+    // Simulated approval: create KYC + account + virtual card + opening
+    // balance atomically. Account number: branch(3) + 6 random + Luhn(1),
+    // numeric only, unique — retry on the (rare) collision.
+    let account = null;
+    let virtualCard = null;
+    for (let attempt = 0; attempt < 20 && !account; attempt++) {
+      const accountNumber = generateAccountNumber(branchCode);
+      if (db.prepare('SELECT id FROM accounts WHERE account_number = ?').get(accountNumber)) {
+        continue;
+      }
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.prepare(`
+          INSERT INTO kyc (user_id, full_name, birth_date, phone, street, rt_rw, kelurahan,
+            kecamatan, city, province, postal_code, nik_last4, nik_hash, ktp_photo_name,
+            occupation, income_source, income_range, account_purpose, branch_code,
+            face_verified, status)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved')`)
+          .run(req.user.id, String(b.fullName).trim(), b.birthDate, phone,
+            String(addr.street).trim(), String(addr.rtRw).trim(),
+            String(addr.kelurahan).trim(), String(addr.kecamatan).trim(),
+            String(addr.city).trim(), String(addr.province).trim(),
+            String(addr.postalCode), nik.slice(-4),
+            crypto.createHash('sha256').update(nik).digest('hex'),
+            String(b.ktpPhotoName).trim(), String(b.occupation).trim(),
+            String(b.incomeSource).trim(), String(b.incomeRange).trim(),
+            String(b.accountPurpose).trim(), branchCode);
+        const info = db.prepare(`
+          INSERT INTO accounts (user_id, account_number, branch_code, balance, pin_hash, card_number_masked)
+          VALUES (?, ?, ?, ?, ?, '')`)
+          .run(req.user.id, accountNumber, branchCode, OPENING_BALANCE, hashPin(b.pin));
+        account = db.prepare('SELECT * FROM accounts WHERE id = ?').get(info.lastInsertRowid);
+        virtualCard = issueVirtualCard(db, {
+          userId: req.user.id, accountId: account.id,
+          cardholderName: String(b.fullName).trim(),
+        });
+        db.prepare('UPDATE accounts SET card_number_masked = ? WHERE id = ?')
+          .run(virtualCard.card_number_masked, account.id);
+        db.prepare(`
+          INSERT INTO transactions (account_id, type, direction, amount, fee, balance_after,
+            description, counterparty, reference) VALUES (?, 'opening', 'credit', ?, 0, ?, ?, ?, ?)`)
+          .run(account.id, OPENING_BALANCE, OPENING_BALANCE,
+            'Setoran awal pembukaan rekening (demo)',
+            `ChainlyBank ${branch.name}`, reference());
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        account = null;
+        if (!/UNIQUE constraint failed: accounts\.account_number/.test(err.message)) throw err;
+      }
+    }
+    if (!account) {
+      return res.status(500).json({ error: 'Gagal membuat nomor rekening. Coba lagi.' });
+    }
+    res.status(201).json({
+      status: 'approved',
+      simulated: true,
+      nikMasked: `************${nik.slice(-4)}`,
+      account: accountView(getAccount(req.user.id)),
+      virtualCard: cardView(virtualCard),
+    });
+  });
+
+  // ---------- banking ----------
+  app.get('/api/account', requireAuth, requireAccount, (req, res) => {
+    res.json({ account: accountView(req.account) });
+  });
+
+  app.post('/api/transfer', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const bank = String(b.bank || b.bankName || '').trim();
+    const destinationAccount = String(b.destinationAccount || '').replace(/[\s-]/g, '');
+    const destinationName = String(b.destinationName || '').trim();
+    const amount = validAmount(b.amount);
+    const fields = {};
+    if (!bank) fields.bank = 'Bank tujuan wajib diisi.';
+    if (!/^\d{6,20}$/.test(destinationAccount)) {
+      fields.destinationAccount = 'Nomor rekening tujuan harus 6-20 digit angka.';
+    }
+    if (destinationName.length < 3) fields.destinationName = 'Nama penerima minimal 3 karakter.';
+    if (!amount) fields.amount = 'Nominal harus bilangan bulat rupiah lebih dari 0.';
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data transfer tidak valid.', fields });
+    }
+    const sameBank = /chainly/i.test(bank);
+    if (sameBank && destinationAccount === req.account.account_number) {
+      return res.status(400).json({ error: 'Tidak dapat transfer ke rekening sendiri.' });
+    }
+    if (!checkPin(req, res)) return;
+    const fee = sameBank ? 0 : OTHER_BANK_FEE;
+    const result = applyTransaction(req.account.id, {
+      type: 'transfer', direction: 'debit', amount, fee,
+      description: `Transfer ke ${bank} ${destinationAccount}`,
+      counterparty: destinationName,
+    });
+    if (!result) return insufficient(res);
+    res.status(201).json({
+      transaction: txView(result.tx), fee, balance: result.balance, simulated: true,
+    });
+  });
+
+  app.post('/api/topup', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const amount = validAmount(b.amount);
+    const method = String(b.method || '').trim();
+    const fields = {};
+    if (!amount) fields.amount = 'Nominal harus bilangan bulat rupiah lebih dari 0.';
+    if (!method) fields.method = 'Metode top up wajib diisi.';
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data top up tidak valid.', fields });
+    }
+    const result = applyTransaction(req.account.id, {
+      type: 'topup', direction: 'credit', amount,
+      description: `Top up via ${method}`, counterparty: method,
+    });
+    res.status(201).json({
+      transaction: txView(result.tx), balance: result.balance, simulated: true,
+    });
+  });
+
+  app.post('/api/payments', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const type = String(b.type || '').toLowerCase();
+    const customerId = String(b.customerId || '').trim();
+    const amount = validAmount(b.amount);
+    const fields = {};
+    if (!PAYMENT_TYPES.includes(type)) {
+      fields.type = `Jenis pembayaran harus salah satu: ${PAYMENT_TYPES.join(', ')}.`;
+    }
+    if (!customerId) fields.customerId = 'ID pelanggan wajib diisi.';
+    if (!amount) fields.amount = 'Nominal harus bilangan bulat rupiah lebih dari 0.';
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data pembayaran tidak valid.', fields });
+    }
+    if (!checkPin(req, res)) return;
+    const label = { pulsa: 'Pulsa', listrik: 'Listrik PLN', bpjs: 'BPJS', internet: 'Internet' }[type];
+    const result = applyTransaction(req.account.id, {
+      type: 'payment', direction: 'debit', amount,
+      description: `Pembayaran ${label} ${customerId}`, counterparty: label,
+    });
+    if (!result) return insufficient(res);
+    res.status(201).json({
+      transaction: txView(result.tx), balance: result.balance, simulated: true,
+    });
+  });
+
+  app.post('/api/qris/pay', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const merchant = String(b.merchant || '').trim();
+    const amount = validAmount(b.amount);
+    const fields = {};
+    if (merchant.length < 2) fields.merchant = 'Nama merchant wajib diisi.';
+    if (!amount) fields.amount = 'Nominal harus bilangan bulat rupiah lebih dari 0.';
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data pembayaran QRIS tidak valid.', fields });
+    }
+    if (!checkPin(req, res)) return;
+    const result = applyTransaction(req.account.id, {
+      type: 'qris', direction: 'debit', amount,
+      description: `Pembayaran QRIS ke ${merchant}`, counterparty: merchant,
+    });
+    if (!result) return insufficient(res);
+    res.status(201).json({
+      transaction: txView(result.tx), balance: result.balance, simulated: true,
+    });
+  });
+
+  app.get('/api/transactions', requireAuth, requireAccount, (req, res) => {
+    const type = String(req.query.type || '').trim().toLowerCase();
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    const rows = type
+      ? db.prepare(`SELECT * FROM transactions WHERE account_id = ? AND type = ?
+                    ORDER BY id DESC LIMIT ?`).all(req.account.id, type, limit)
+      : db.prepare(`SELECT * FROM transactions WHERE account_id = ?
+                    ORDER BY id DESC LIMIT ?`).all(req.account.id, limit);
+    res.json({ transactions: rows.map(txView), balance: req.account.balance });
+  });
+
+  // ---------- cards ----------
+  function cardView(card) {
+    if (!card) return null;
+    return {
+      id: card.id, type: card.type,
+      cardNumberMasked: card.card_number_masked, last4: card.card_last4,
+      cardholderName: card.cardholder_name, expiry: card.expiry,
+      status: card.status, dailyLimit: card.daily_limit, onlineLimit: card.online_limit,
+      createdAt: card.created_at,
+    };
+  }
+  const getVirtualCard = (userId) => db.prepare(
+    "SELECT * FROM cards WHERE user_id = ? AND type = 'virtual'").get(userId);
+  const getPhysicalRequest = (userId) => db.prepare(
+    'SELECT * FROM physical_card_requests WHERE user_id = ?').get(userId);
+  function physicalView(row) {
+    if (!row) return null;
+    const card = db.prepare(
+      "SELECT * FROM cards WHERE user_id = ? AND type = 'physical'").get(row.user_id);
+    const branch = row.branch_code ? getBranch(row.branch_code) : null;
+    return {
+      id: row.id, design: row.design, deliveryMethod: row.delivery_method,
+      address: row.address,
+      branch: branch && { code: branch.code, name: branch.name, city: branch.city },
+      status: row.status,
+      card: card ? cardView(card) : null,
+      timeline: {
+        diajukan: row.requested_at, dicetak: row.printed_at,
+        dikirim: row.shipped_at, diterima: row.received_at, aktif: row.activated_at,
+      },
+    };
+  }
+
+  app.get('/api/cards', requireAuth, requireAccount, (req, res) => {
+    res.json({
+      virtual: cardView(getVirtualCard(req.user.id)),
+      physical: physicalView(getPhysicalRequest(req.user.id)),
+    });
+  });
+
+  // Reveal full virtual card details — PIN-gated, demo only (see db.js note).
+  app.post('/api/cards/virtual/reveal', requireAuth, requireAccount, (req, res) => {
+    if (!checkPin(req, res)) return;
+    const card = getVirtualCard(req.user.id);
+    if (!card) return res.status(404).json({ error: 'Kartu virtual tidak ditemukan.' });
+    res.json({
+      cardNumber: card.card_number, expiry: card.expiry, cvv: card.cvv,
+      cardholderName: card.cardholder_name, status: card.status, simulated: true,
+    });
+  });
+
+  app.post('/api/cards/virtual/freeze', requireAuth, requireAccount, (req, res) => {
+    if (typeof (req.body || {}).frozen !== 'boolean') {
+      return res.status(400).json({
+        error: 'Data tidak valid.', fields: { frozen: 'frozen harus boolean (true/false).' },
+      });
+    }
+    const status = req.body.frozen ? 'frozen' : 'active';
+    db.prepare("UPDATE cards SET status = ? WHERE user_id = ? AND type = 'virtual'")
+      .run(status, req.user.id);
+    res.json({ virtual: cardView(getVirtualCard(req.user.id)) });
+  });
+
+  app.patch('/api/cards/virtual/limits', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const fields = {};
+    const checkLimit = (key, value, min, max) => {
+      if (value === undefined) return;
+      if (!Number.isInteger(value) || value < min || value > max) {
+        fields[key] = `Harus bilangan bulat antara Rp${min.toLocaleString('id-ID')} ` +
+          `dan Rp${max.toLocaleString('id-ID')}.`;
+      }
+    };
+    checkLimit('dailyLimit', b.dailyLimit, 100000, 50000000);
+    checkLimit('onlineLimit', b.onlineLimit, 0, 25000000);
+    if (b.dailyLimit === undefined && b.onlineLimit === undefined) {
+      fields.dailyLimit = 'Isi dailyLimit dan/atau onlineLimit.';
+    }
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Limit tidak valid.', fields });
+    }
+    const card = getVirtualCard(req.user.id);
+    const daily = b.dailyLimit === undefined ? card.daily_limit : b.dailyLimit;
+    const online = b.onlineLimit === undefined ? card.online_limit : b.onlineLimit;
+    if (online > daily) {
+      return res.status(400).json({
+        error: 'Limit tidak valid.',
+        fields: { onlineLimit: 'Limit online tidak boleh melebihi limit harian.' },
+      });
+    }
+    db.prepare(`UPDATE cards SET daily_limit = ?, online_limit = ?
+                WHERE user_id = ? AND type = 'virtual'`).run(daily, online, req.user.id);
+    res.json({ virtual: cardView(getVirtualCard(req.user.id)) });
+  });
+
+  app.post('/api/cards/physical', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const fields = {};
+    if (!CARD_DESIGNS.includes(b.design)) {
+      fields.design = `Desain harus salah satu: ${CARD_DESIGNS.join(', ')}.`;
+    }
+    if (!['kurir', 'cabang'].includes(b.deliveryMethod)) {
+      fields.deliveryMethod = 'Metode pengiriman harus kurir atau cabang.';
+    }
+    const kyc = getKyc(req.user.id);
+    let address = String(b.address || '').trim();
+    let branchCode = b.branchCode ? String(b.branchCode).padStart(3, '0') : null;
+    if (b.deliveryMethod === 'kurir' && !address && kyc) {
+      address = `${kyc.street}, RT/RW ${kyc.rt_rw}, ${kyc.kelurahan}, ${kyc.kecamatan}, ` +
+        `${kyc.city}, ${kyc.province} ${kyc.postal_code}`;
+    }
+    if (b.deliveryMethod === 'kurir' && !address) {
+      fields.address = 'Alamat pengiriman wajib diisi untuk pengiriman kurir.';
+    }
+    if (b.deliveryMethod === 'cabang') {
+      branchCode = branchCode || (kyc && kyc.branch_code);
+      if (!branchCode || !getBranch(branchCode)) {
+        fields.branchCode = 'Kode cabang pengambilan tidak ditemukan.';
+      }
+    } else if (branchCode && !getBranch(branchCode)) {
+      fields.branchCode = 'Kode cabang tidak ditemukan.';
+    }
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data pengajuan kartu fisik tidak valid.', fields });
+    }
+    if (getPhysicalRequest(req.user.id)) {
+      return res.status(409).json({
+        error: 'Anda sudah memiliki pengajuan/kartu fisik. Satu nasabah satu kartu fisik (demo).',
+      });
+    }
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const number = generateCardNumber();
+      db.prepare(`
+        INSERT INTO cards (user_id, account_id, type, card_number, card_number_masked,
+          card_last4, cardholder_name, expiry, cvv, status)
+        VALUES (?, ?, 'physical', ?, ?, ?, ?, ?, ?, 'inactive')`)
+        .run(req.user.id, req.account.id, number, maskCardNumber(number),
+          number.slice(-4), kyc ? kyc.full_name : req.user.name,
+          cardExpiry(), generateCvv());
+      db.prepare(`
+        INSERT INTO physical_card_requests
+          (user_id, account_id, design, delivery_method, address, branch_code)
+        VALUES (?, ?, ?, ?, ?, ?)`)
+        .run(req.user.id, req.account.id, b.design, b.deliveryMethod,
+          address, b.deliveryMethod === 'cabang' ? branchCode : branchCode);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+    res.status(201).json({ physical: physicalView(getPhysicalRequest(req.user.id)) });
+  });
+
+  /**
+   * DEMO ONLY: advance the physical-card status one step
+   * (diajukan -> dicetak -> dikirim -> diterima) so the static demo can show
+   * the timeline without waiting days. Production status changes come from
+   * the card printer/courier/branch systems, never from the customer.
+   */
+  app.post('/api/cards/physical/advance', requireAuth, requireAccount, (req, res) => {
+    const row = getPhysicalRequest(req.user.id);
+    if (!row) return res.status(404).json({ error: 'Belum ada pengajuan kartu fisik.' });
+    const idx = PHYSICAL_FLOW.indexOf(row.status);
+    if (row.status === 'diterima') {
+      return res.status(400).json({
+        error: 'Kartu sudah diterima; aktivasi kartu untuk melanjutkan.',
+      });
+    }
+    if (row.status === 'aktif') {
+      return res.status(400).json({ error: 'Kartu fisik sudah aktif.' });
+    }
+    const next = PHYSICAL_FLOW[idx + 1];
+    const column = { dicetak: 'printed_at', dikirim: 'shipped_at', diterima: 'received_at' }[next];
+    db.prepare(`UPDATE physical_card_requests SET status = ?, ${column} = datetime('now')
+                WHERE id = ?`).run(next, row.id);
+    res.json({ physical: physicalView(getPhysicalRequest(req.user.id)), simulated: true });
+  });
+
+  app.post('/api/cards/physical/activate', requireAuth, requireAccount, (req, res) => {
+    const row = getPhysicalRequest(req.user.id);
+    if (!row) return res.status(404).json({ error: 'Belum ada pengajuan kartu fisik.' });
+    if (row.status !== 'diterima') {
+      return res.status(400).json({
+        error: `Kartu belum dapat diaktifkan (status: ${row.status}). ` +
+          'Aktivasi hanya setelah kartu diterima.',
+      });
+    }
+    if (!checkPin(req, res)) return;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(`UPDATE physical_card_requests
+                  SET status = 'aktif', activated_at = datetime('now') WHERE id = ?`).run(row.id);
+      db.prepare("UPDATE cards SET status = 'active' WHERE user_id = ? AND type = 'physical'")
+        .run(req.user.id);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+    res.json({ physical: physicalView(getPhysicalRequest(req.user.id)) });
+  });
+
+  // ---------- static + fallbacks ----------
+  app.use(express.static(path.join(__dirname, '..', 'public')));
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint tidak ditemukan.' }));
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err && err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'Body JSON tidak valid.' });
+    }
+    console.error(err);
+    res.status(500).json({ error: 'Terjadi kesalahan pada server.' });
+  });
+
+  return { app, db };
+}
+
+module.exports = { createApp };
