@@ -83,7 +83,8 @@ for validation failures. Auth uses the `chainlybank_session` HttpOnly cookie.
 | `POST /api/kyc` | ✓ | Submit KYC → approved (simulated), account + virtual card created |
 | `GET /api/kyc/status` | ✓ | KYC status, masked NIK, account |
 | `GET /api/account` | ✓ + account | Balance, account number, branch, masked card |
-| `POST /api/transfer` | ✓ + account | `{ bank, destinationAccount, destinationName, amount, pin }`; fee Rp0 same-bank / Rp6.500 other |
+| `GET /api/accounts/lookup/:number` | ✓ | Auto-detect a ChainlyBank recipient by 10-digit account number → `{ name, branch }` only (no balance/PIN); 404 if not found |
+| `POST /api/transfer` | ✓ + account | `{ bank, destinationAccount, destinationName?, amount, pin, note? }`; a number found in the ChainlyBank directory is auto-detected as same-bank (name from directory, fee Rp0, recipient credited atomically with an incoming history entry); unknown ChainlyBank numbers are rejected 404; other banks Rp6.500 |
 | `POST /api/topup` | ✓ + account | `{ amount, method }` |
 | `POST /api/payments` | ✓ + account | `{ type: pulsa\|listrik\|bpjs\|internet, customerId, amount, pin }` |
 | `POST /api/qris/pay` | ✓ + account | `{ merchant, amount, pin }` |

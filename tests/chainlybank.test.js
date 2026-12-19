@@ -351,6 +351,72 @@ test('transaction history: running balance + type filter', async () => {
   assert.equal(qris.data.transactions.length, 1);
 });
 
+test('lookup + same-bank transfer credits recipient (fee Rp0, auto name)', async () => {
+  // Lookup: seeded friend found, name + branch only, no sensitive fields
+  const found = await req('GET', '/api/accounts/lookup/2012932626', { jar: 'rina' });
+  assert.equal(found.status, 200);
+  assert.equal(found.data.account.name, 'Budi Santoso');
+  assert.equal(found.data.account.branch.code, '201');
+  assert.equal(found.data.account.balance, undefined);
+  assert.equal(found.data.account.pinHash, undefined);
+  // Not found / invalid / unauthenticated
+  const missing = await req('GET', '/api/accounts/lookup/2019999999', { jar: 'rina' });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.data.code, 'ACCOUNT_NOT_FOUND');
+  assert.equal((await req('GET', '/api/accounts/lookup/12345', { jar: 'rina' })).status, 400);
+  assert.equal((await req('GET', '/api/accounts/lookup/2012932626')).status, 401);
+
+  const rinaBefore = (await req('GET', '/api/account', { jar: 'rina' })).data.account.balance;
+  // Unknown ChainlyBank account is blocked, balance untouched
+  const blocked = await req('POST', '/api/transfer', {
+    jar: 'rina',
+    body: { bank: 'ChainlyBank', destinationAccount: '2019999999', amount: 50000, pin: '246810' },
+  });
+  assert.equal(blocked.status, 404);
+  assert.equal((await req('GET', '/api/account', { jar: 'rina' })).data.account.balance, rinaBefore);
+
+  // Transfer without destinationName: name auto-detected, recipient credited
+  const sent = await req('POST', '/api/transfer', {
+    jar: 'rina',
+    body: {
+      bank: 'ChainlyBank', destinationAccount: '2012932626',
+      amount: 100000, pin: '246810', note: 'Patungan makan',
+    },
+  });
+  assert.equal(sent.status, 201);
+  assert.equal(sent.data.fee, 0);
+  assert.equal(sent.data.credited, true);
+  assert.equal(sent.data.recipient.name, 'Budi Santoso');
+  assert.equal(sent.data.balance, rinaBefore - 100000);
+
+  await login('budi', 'budi@chainlybank.id', 'chainlybank-demo');
+  const budi = await req('GET', '/api/account', { jar: 'budi' });
+  assert.equal(budi.data.account.balance, 2750000 + 100000, 'recipient balance credited');
+  const budiTx = await req('GET', '/api/transactions?type=transfer', { jar: 'budi' });
+  const incoming = budiTx.data.transactions[0];
+  assert.equal(incoming.direction, 'credit');
+  assert.equal(incoming.amount, 100000);
+  assert.equal(incoming.fee, 0);
+  assert.equal(incoming.counterparty, 'Rina Amelia');
+  assert.equal(incoming.balanceAfter, 2850000);
+
+  // Auto-detect: directory number wins even if another bank label is sent
+  const dodi = await req('GET', '/api/account', { jar: 'dodi' });
+  const dodiBefore = dodi.data.account.balance;
+  const auto = await req('POST', '/api/transfer', {
+    jar: 'rina',
+    body: {
+      bank: 'BCA', destinationAccount: dodi.data.account.accountNumber,
+      amount: 25000, pin: '246810',
+    },
+  });
+  assert.equal(auto.status, 201);
+  assert.equal(auto.data.fee, 0, 'auto-detected same-bank fee Rp0');
+  assert.equal(auto.data.recipient.name, 'Dodi Firmansyah');
+  assert.equal((await req('GET', '/api/account', { jar: 'dodi' })).data.account.balance,
+    dodiBefore + 25000);
+});
+
 test('virtual card: masked format, PIN reveal, freeze toggle, limits validation', async () => {
   const cards = await req('GET', '/api/cards', { jar: 'rina' });
   assert.equal(cards.status, 200);

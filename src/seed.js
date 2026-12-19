@@ -42,9 +42,43 @@ function issueVirtualCard(db, { userId, accountId, cardholderName }) {
   return db.prepare('SELECT * FROM cards WHERE id = ?').get(info.lastInsertRowid);
 }
 
+/* Fictional ChainlyBank friends so same-bank lookup/transfer can be tried
+   immediately. Account numbers are numeric-only with branch prefixes. */
+const FRIENDS = [
+  { name: 'Budi Santoso', email: 'budi@chainlybank.id', branchCode: '201', middle: '293262', balance: 2750000 },
+  { name: 'Anna Danielle', email: 'anna@chainlybank.id', branchCode: '102', middle: '345678', balance: 12500000 },
+  { name: 'Citra Lestari', email: 'citra@chainlybank.id', branchCode: '301', middle: '456789', balance: 1350000 },
+  { name: 'Dimas Pratama', email: 'dimas@chainlybank.id', branchCode: '401', middle: '567890', balance: 48250000 },
+  { name: 'Eka Putri', email: 'eka@chainlybank.id', branchCode: '801', middle: '789012', balance: 3900000 },
+  { name: 'Sari Wulandari', email: 'sari@chainlybank.id', branchCode: '601', middle: '678901', balance: 6100000 },
+];
+function seedFriends(db) {
+  for (const f of FRIENDS) {
+    if (db.prepare('SELECT id FROM users WHERE email = ?').get(f.email)) continue;
+    const user = db.prepare(
+      'INSERT INTO users (name, email, password_hash, role, provider) VALUES (?, ?, ?, ?, ?)')
+      .run(f.name, f.email, hashPassword('chainlybank-demo'), 'customer', 'local');
+    const number = generateAccountNumber(f.branchCode, f.middle);
+    const account = db.prepare(`
+      INSERT INTO accounts (user_id, account_number, branch_code, balance, pin_hash, card_number_masked)
+      VALUES (?, ?, ?, ?, ?, '')`)
+      .run(user.lastInsertRowid, number, f.branchCode, f.balance, hashPin(DEMO_PIN));
+    const card = issueVirtualCard(db, {
+      userId: user.lastInsertRowid, accountId: account.lastInsertRowid, cardholderName: f.name,
+    });
+    db.prepare('UPDATE accounts SET card_number_masked = ? WHERE id = ?')
+      .run(card.card_number_masked, account.lastInsertRowid);
+    db.prepare(`
+      INSERT INTO transactions (account_id, type, direction, amount, fee, balance_after,
+        description, counterparty, reference) VALUES (?, 'opening', 'credit', ?, 0, ?, ?, ?, ?)`)
+      .run(account.lastInsertRowid, f.balance, f.balance,
+        'Setoran awal pembukaan rekening (demo)', 'ChainlyBank', reference());
+  }
+}
+
 function seed(db) {
   const existing = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
-  if (existing > 0) return { seeded: false };
+  if (existing > 0) { seedFriends(db); return { seeded: false }; }
 
   const insertUser = db.prepare(
     'INSERT INTO users (name, email, password_hash, role, provider) VALUES (?, ?, ?, ?, ?)');
@@ -102,6 +136,7 @@ function seed(db) {
   }
   db.prepare('UPDATE accounts SET balance = ? WHERE id = ?').run(balance, accountId);
 
+  seedFriends(db);
   return { seeded: true, demoAccountNumber: accountNumber, demoBalance: balance };
 }
 
@@ -113,6 +148,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  seed, reference, OPENING_BALANCE, DEMO_PIN,
+  seed, seedFriends, FRIENDS, reference, OPENING_BALANCE, DEMO_PIN,
   generateCardNumber, maskCardNumber, cardExpiry, generateCvv, issueVirtualCard,
 };
