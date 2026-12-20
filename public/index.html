@@ -36,7 +36,7 @@
     <div class="logo">ChainlyBank</div>
     <h1>Bank digital untuk semua aplikasi Chainly.</h1>
     <p>Buka rekening lewat verifikasi KYC, terima kartu debit virtual, transfer,
-       top up, bayar tagihan, dan bayar pakai QRIS — semuanya dari satu akun ChainlyID.</p>
+       top up, bayar tagihan, dan bayar pakai QRIS — semuanya dari satu akun ChainlySSO.</p>
   </div>
 </header>
 <main>
@@ -56,7 +56,7 @@
             (sudah KYC, PIN transaksi <code>123456</code>)</td></tr>
         <tr><td>Admin</td><td><code>admin@chainlybank.id</code> / <code>chainlybank-admin</code></td></tr>
       </table>
-      <p>Atau masuk dengan ChainlyID: <code>POST /api/auth/chainlyid</code> dengan
+      <p>Atau masuk dengan ChainlySSO: <code>POST /api/auth/chainlyid</code> dengan
          <code>{ "email": "...", "name": "..." }</code> (kontrak demo).</p>
     </section>
 
@@ -67,7 +67,7 @@
         <tr><td><code>GET /api/branches?q=</code></td><td>Daftar &amp; pencarian cabang (kode 3 digit)</td></tr>
         <tr><td><code>POST /api/auth/register</code></td><td>Daftar akun</td></tr>
         <tr><td><code>POST /api/auth/login</code></td><td>Masuk</td></tr>
-        <tr><td><code>POST /api/auth/chainlyid</code></td><td>Masuk dengan ChainlyID (demo)</td></tr>
+        <tr><td><code>POST /api/auth/chainlyid</code></td><td>Masuk dengan ChainlySSO (demo)</td></tr>
         <tr><td><code>GET /api/me</code></td><td>Profil, status KYC &amp; rekening</td></tr>
         <tr><td><code>POST /api/kyc</code></td><td>Verifikasi KYC &amp; buka rekening</td></tr>
         <tr><td><code>GET /api/account</code></td><td>Saldo &amp; nomor rekening</td></tr>

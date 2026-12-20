@@ -1,7 +1,7 @@
 # ChainlyBank
 
 Indonesian digital banking demo (MyBCA-style, blue `#005BAC`) in the Chainly
-ecosystem: register or sign in with ChainlyID, complete a simulated KYC to
+ecosystem: register or sign in with ChainlySSO, complete a simulated KYC to
 open an account at a chosen branch, get a virtual debit card, request a
 physical card, then transfer, top up, pay bills and pay with QRIS.
 
@@ -15,7 +15,7 @@ Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
 ## Features
 
 - **Auth** — email/password registration & login (scrypt-hashed passwords,
-  HMAC-signed HttpOnly session cookie), plus a ChainlyID SSO demo contract
+  HMAC-signed HttpOnly session cookie), plus a ChainlySSO SSO demo contract
   that auto-provisions an account.
 - **Branches** — 12 fictional branches with 3-digit codes, searchable.
 - **KYC onboarding** — personal data, address, NIK, KTP photo metadata,
@@ -60,10 +60,10 @@ Configuration via environment (see `.env.example`): `PORT`,
 | Customer | `demo@chainlybank.id` | `chainlybank-demo` | Already KYC-approved, account at Jakarta Sudirman (101), balance Rp5.000.000, seeded history, virtual card. Transaction PIN: `123456` |
 | Admin | `admin@chainlybank.id` | `chainlybank-admin` | Admin role account |
 
-ChainlyID demo login: `POST /api/auth/chainlyid` with
+ChainlySSO demo login: `POST /api/auth/chainlyid` with
 `{ "email": "you@chainly.id", "name": "Your Name" }` auto-provisions or logs
 in the matching user. **This is a demo contract only** — production must
-verify an OIDC ID token issued by the ChainlyID IdP (signature, `iss`/`aud`/
+verify an OIDC ID token issued by the ChainlySSO IdP (signature, `iss`/`aud`/
 `exp`, PKCE code exchange) and never trust a bare email from the client.
 
 ## API

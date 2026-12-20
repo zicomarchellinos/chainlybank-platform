@@ -163,7 +163,7 @@ test('register validation, duplicate email, logout', async () => {
   assert.equal((await req('GET', '/api/me', { jar: 'logoutuser' })).status, 401);
 });
 
-test('ChainlyID demo SSO: auto-provision then returning login', async () => {
+test('ChainlySSO demo SSO: auto-provision then returning login', async () => {
   const first = await req('POST', '/api/auth/chainlyid', {
     jar: 'chainly', body: { email: 'bimo@chainly.id', name: 'Bimo Prasetyo' },
   });

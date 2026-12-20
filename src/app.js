@@ -247,11 +247,11 @@ function createApp(dbPath) {
   });
 
   /**
-   * ChainlyID SSO — DEMO CONTRACT ONLY.
-   * The static demo posts { email, name } after its simulated ChainlyID
+   * ChainlySSO SSO — DEMO CONTRACT ONLY.
+   * The static demo posts { email, name } after its simulated ChainlySSO
    * consent screen; this endpoint auto-provisions (or logs in) the matching
    * ChainlyBank user. In production this must instead verify an OIDC ID
-   * token issued by the ChainlyID IdP (signature, iss/aud/exp, PKCE code
+   * token issued by the ChainlySSO IdP (signature, iss/aud/exp, PKCE code
    * exchange) and never trust a bare email from the client.
    */
   app.post('/api/auth/chainlyid', (req, res) => {
