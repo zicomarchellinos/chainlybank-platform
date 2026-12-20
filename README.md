@@ -1,6 +1,6 @@
 # ChainlyBank
 
-Indonesian digital banking demo (DBS digibank-style, red `#ED1C24` / black / white) in the Chainly
+Indonesian digital banking demo (blue-white, myBCA-style) in the Chainly
 ecosystem: register or sign in with ChainlySSO, complete a simulated KYC to
 open an account at a chosen branch, get a virtual debit card, request a
 physical card, then transfer, top up e-wallets, buy mobile credit & data packages, scan/pay
