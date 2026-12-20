@@ -74,6 +74,14 @@ test('qris payload build/parse round-trip + CRC tamper rejected', () => {
   const tampered = payload.slice(0, -1) + (payload.endsWith('0') ? '1' : '0');
   assert.equal(parseQrisPayload(tampered).error, 'crc');
   assert.ok(parseQrisPayload('bukan qris').error);
+  // Receive-QR sync token (cross-device credit routing) round-trips.
+  const recv = buildQrisPayload({ name: 'Pengguna Demo', city: 'Jakarta', amount: 30000,
+    merchantId: '1018469211', ref: 'CB1018469211', accountNumber: '1018469211',
+    accountToken: '85ba0920777ea3e5' });
+  const recvParsed = parseQrisPayload(recv);
+  assert.equal(recvParsed.destinationAccount, '1018469211');
+  assert.equal(recvParsed.destinationToken, '85ba0920777ea3e5');
+  assert.equal(recvParsed.amount, 30000);
 });
 
 test('ewallet topup: fee deducted, name detected, history recorded', async () => {

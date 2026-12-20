@@ -72,7 +72,7 @@ function crc16ccitt(str) {
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
 const tlv = (id, val) => `${id}${String(String(val).length).padStart(2, '0')}${val}`;
-function buildQrisPayload({ name, city, amount, merchantId, ref, mcc, postal, accountNumber } = {}) {
+function buildQrisPayload({ name, city, amount, merchantId, ref, mcc, postal, accountNumber, accountToken } = {}) {
   const cleanName = String(name || 'MERCHANT').toUpperCase().replace(/[^A-Z0-9 .,&'-]/g, '').slice(0, 25) || 'MERCHANT';
   const cleanCity = String(city || 'JAKARTA').toUpperCase().replace(/[^A-Z0-9 .]/g, '').slice(0, 15) || 'JAKARTA';
   const mai = tlv('00', 'ID.CO.QRIS.WWW') + tlv('01', '9360091530123456789') +
@@ -86,7 +86,7 @@ function buildQrisPayload({ name, city, amount, merchantId, ref, mcc, postal, ac
     // sub 05 = ChainlyBank destination account so a QRIS payment can
     // actually credit the receiver (demo routing, CRC-protected).
     tlv('62', tlv('01', ref || 'CHAINLYBANK') +
-      (accountNumber ? tlv('05', `CB:${accountNumber}`) : ''));
+      (accountNumber ? tlv('05', `CB:${accountNumber}${accountToken ? `:${accountToken}` : ''}`) : ''));
   p += '6304';
   return p + crc16ccitt(p);
 }
@@ -122,16 +122,16 @@ function parseQrisPayload(str) {
   const mai = sub(fields['26']), add = sub(fields['62']);
   // Destination ChainlyBank account, newest format first, then the legacy
   // receive-QR formats (tag 62/01 "CB<acct>", tag 26/02 merchantId=<acct>).
-  let destinationAccount = null;
-  const m05 = /^CB:(\d{10})$/.exec(add['05'] || '');
+  let destinationAccount = null, destinationToken = null;
+  const m05 = /^CB:(\d{10})(?::([A-Za-z0-9]{8,32}))?$/.exec(add['05'] || '');
   const m01 = /^CB(\d{10})$/.exec(add['01'] || '');
-  if (m05) destinationAccount = m05[1];
+  if (m05) { destinationAccount = m05[1]; destinationToken = m05[2] || null; }
   else if (m01) destinationAccount = m01[1];
   else if (/^\d{10}$/.test(mai['02'] || '')) destinationAccount = mai['02'];
   return {
     name: fields['59'], city: fields['60'] || '', amount: amount > 0 ? amount : 0,
     dynamic: fields['01'] === '12', mcc: fields['52'] || '', payload: s, fields,
-    merchantId: mai['02'] || null, destinationAccount,
+    merchantId: mai['02'] || null, destinationAccount, destinationToken,
   };
 }
 

@@ -57,6 +57,17 @@ Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
   The live demo UI adds a real camera scanner (`getUserMedia` rear camera
   + inlined jsQR decoder, torch when supported), a scannable receive QR,
   image-upload decoding and manual payload entry.
+  **Cross-device receive (demo)**: the receive QR also embeds a per-account
+  sync token (tag 62/05 `CB:<acct>:<token>`). When another device scans
+  and pays it, the payer publishes a retained credit event to a hashed
+  topic on a public MQTT broker (`chainlybank/qris/v1/<hash>/<ref>`,
+  HiveMQ/EMQX WSS, minimal in-page MQTT 3.1.1 client); the destination
+  device subscribes to its topic and credits balance + `QRIS masuk`
+  history in real time, or on next open from the retained message
+  (deduplicated by reference, retained message cleared after applying).
+  The Receive tab shows a live "waiting for payment" sync status.
+  Simulated funds only — anyone who can see a receive QR could forge a
+  demo credit, so never use this transport for real money.
 - **Crypto investment (simulated)** — BTC/ETH/SOL/USDT/BNB/XRP with
   simulated IDR/USD prices that drift every 3 seconds (base ≈ BTC
   Rp1,7 M, ETH Rp55 jt, SOL Rp3,5 jt, USDT Rp16.500, BNB Rp11 jt,
