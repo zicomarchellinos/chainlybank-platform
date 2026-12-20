@@ -68,6 +68,23 @@ Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
   The Receive tab shows a live "waiting for payment" sync status.
   Simulated funds only — anyone who can see a receive QR could forge a
   demo credit, so never use this transport for real money.
+- **Cross-device transfers + review step (demo)** — same-bank transfers
+  reuse that sync transport: each account publishes a retained profile
+  (name/branch) on `chainlybank/acct/v1/<hash>/profile`, so entering an
+  account number auto-detects the recipient's real registered name even
+  from another device; paying publishes a retained credit event to
+  `chainlybank/acct/v1/<hash>/credit/<ref>` (channel derived from the
+  account number + app salt — demo-grade, forgeable by anyone who knows
+  both). The recipient balance + `Transfer masuk` history update in real
+  time with toast/sound, or on next open, deduplicated by reference.
+  Before any money moves, a **Review Transfer** screen shows recipient,
+  destination account/bank, amount, fee, total debit, sender account,
+  balance after, note and date/time, with *Periksa Kembali / Ubah* to
+  edit (values preserved) and *Konfirmasi & Kirim* proceeding to PIN;
+  cancelling PIN returns to the review. QRIS/e-wallet/pulsa already had
+  equivalent confirmation screens. Backend `POST /api/transfer` credits
+  the recipient atomically and accepts `clientRef`/`idempotencyKey` so a
+  replayed request never double-debits or double-credits.
 - **Crypto investment (simulated)** — BTC/ETH/SOL/USDT/BNB/XRP with
   simulated IDR/USD prices that drift every 3 seconds (base ≈ BTC
   Rp1,7 M, ETH Rp55 jt, SOL Rp3,5 jt, USDT Rp16.500, BNB Rp11 jt,
@@ -134,7 +151,7 @@ for validation failures. Auth uses the `chainlybank_session` HttpOnly cookie.
 | `GET /api/kyc/status` | ✓ | KYC status, masked NIK, account |
 | `GET /api/account` | ✓ + account | Balance, account number, branch, masked card |
 | `GET /api/accounts/lookup/:number` | ✓ | Auto-detect a ChainlyBank recipient by 10-digit account number → `{ name, branch }` only (no balance/PIN); 404 if not found |
-| `POST /api/transfer` | ✓ + account | `{ bank, destinationAccount, destinationName?, amount, pin, note? }`; a number found in the ChainlyBank directory is auto-detected as same-bank (name from directory, fee Rp0, recipient credited atomically with an incoming history entry); unknown ChainlyBank numbers are rejected 404; other banks Rp6.500 |
+| `POST /api/transfer` | ✓ + account | `{ bank, destinationAccount, destinationName?, amount, pin, note?, clientRef? }`; a number found in the ChainlyBank directory is auto-detected as same-bank (name from directory, fee Rp0, recipient credited atomically with an incoming history entry); unknown ChainlyBank numbers are rejected 404; other banks Rp6.500 |
 | `POST /api/topup` | ✓ + account | `{ amount, method }` |
 | `POST /api/payments` | ✓ + account | `{ type: pulsa\|listrik\|bpjs\|internet, customerId, amount, pin }` |
 | `POST /api/ewallet/topup` | ✓ + account | `{ wallet: DANA\|OVO\|GoPay\|ShopeePay\|LinkAja, phone, amount, pin }` — fee per wallet, simulated recipient name |

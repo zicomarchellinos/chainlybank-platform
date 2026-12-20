@@ -542,3 +542,22 @@ test('physical card via branch pickup defaults to KYC branch; demo card seeded',
     { jar: 'demo', body: { pin: '123456' } });
   assert.match(reveal.data.cardNumber, /^\d{16}$/);
 });
+
+test('transfer idempotency: same clientRef replay does not double debit/credit', async () => {
+  const rinaBefore = (await req('GET', '/api/account', { jar: 'rina' })).data.account.balance;
+  const budiBefore = (await req('GET', '/api/account', { jar: 'budi' })).data.account.balance;
+  const body = {
+    bank: 'ChainlyBank', destinationAccount: '2012932626',
+    amount: 30000, pin: '246810', note: 'Tes idempoten', clientRef: 'CBTESTREF123456',
+  };
+  const first = await req('POST', '/api/transfer', { jar: 'rina', body });
+  assert.equal(first.status, 201);
+  assert.equal(first.data.duplicate, false);
+  const replay = await req('POST', '/api/transfer', { jar: 'rina', body });
+  assert.equal(replay.status, 201);
+  assert.equal(replay.data.duplicate, true, 'replay flagged duplicate');
+  assert.equal((await req('GET', '/api/account', { jar: 'rina' })).data.account.balance,
+    rinaBefore - 30000, 'sender debited once');
+  assert.equal((await req('GET', '/api/account', { jar: 'budi' })).data.account.balance,
+    budiBefore + 30000, 'recipient credited once');
+});

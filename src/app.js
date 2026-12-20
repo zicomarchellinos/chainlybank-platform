@@ -160,19 +160,33 @@ function createApp(dbPath) {
    * Returns { tx, balance, recipientTx, recipientBalance } or null if the
    * sender balance is insufficient (nothing is written then).
    */
-  function transferInternal(senderAccount, recipientNumber, amount, note) {
+  function transferInternal(senderAccount, recipientNumber, amount, note, clientRef) {
     db.exec('BEGIN IMMEDIATE');
     try {
       const sender = db.prepare('SELECT * FROM accounts WHERE id = ?').get(senderAccount.id);
       const recipient = db.prepare('SELECT * FROM accounts WHERE account_number = ?')
         .get(recipientNumber);
       if (!recipient) { db.exec('ROLLBACK'); return { notFound: true }; }
+      if (clientRef) {
+        const dup = db.prepare(
+          'SELECT * FROM transactions WHERE account_id = ? AND reference = ?')
+          .get(sender.id, clientRef);
+        if (dup) {
+          const dupIn = db.prepare(
+            'SELECT * FROM transactions WHERE account_id = ? AND reference = ?')
+            .get(recipient.id, `${clientRef}-IN`);
+          db.exec('COMMIT');
+          return { tx: dup, balance: sender.balance, recipientTx: dupIn || null,
+            recipientBalance: recipient.balance,
+            recipient: lookupAccount(recipientNumber), duplicate: true };
+        }
+      }
       if (sender.balance < amount) { db.exec('ROLLBACK'); return null; }
       const senderUser = getUser(sender.user_id);
       const recipientInfo = lookupAccount(recipientNumber);
       const senderBalance = sender.balance - amount;
       const recipientBalance = recipient.balance + amount;
-      const ref = reference();
+      const ref = clientRef || reference();
       db.prepare('UPDATE accounts SET balance = ? WHERE id = ?').run(senderBalance, sender.id);
       db.prepare('UPDATE accounts SET balance = ? WHERE id = ?').run(recipientBalance, recipient.id);
       const insertTx = db.prepare(`
@@ -537,7 +551,9 @@ function createApp(dbPath) {
     if (!checkPin(req, res)) return;
     if (sameBank) {
       destinationName = directoryHit.name;
-      const result = transferInternal(req.account, destinationAccount, amount, note);
+      const clientRef = /^[A-Za-z0-9_-]{6,64}$/.test(String(b.clientRef || b.idempotencyKey || ''))
+        ? String(b.clientRef || b.idempotencyKey) : null;
+      const result = transferInternal(req.account, destinationAccount, amount, note, clientRef);
       if (!result) return insufficient(res);
       if (result.notFound) {
         return res.status(404).json({
@@ -547,7 +563,7 @@ function createApp(dbPath) {
       }
       return res.status(201).json({
         transaction: txView(result.tx), fee: 0, balance: result.balance,
-        recipient: result.recipient, credited: true,
+        recipient: result.recipient, credited: true, duplicate: !!result.duplicate,
         message: `Dana masuk ke rekening ${result.recipient.name}`,
         simulated: true,
       });
