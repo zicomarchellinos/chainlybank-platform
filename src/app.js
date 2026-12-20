@@ -8,6 +8,11 @@ const {
   setSessionCookie, clearSessionCookie, readSession,
 } = require('./auth');
 const {
+  normalizePhone, validPhone, simulatedNameFor, EWALLETS, EWALLET_MIN,
+  detectOperator, PULSA_PRODUCTS, DATA_PRODUCTS, ALL_PRODUCTS, parseQrisPayload,
+  COINS, CRYPTO_FEE_RATE, CRYPTO_MIN_BUY, cryptoPrice, cryptoPrices,
+} = require('./services');
+const {
   seed, reference, OPENING_BALANCE,
   generateCardNumber, maskCardNumber, cardExpiry, generateCvv, issueVirtualCard,
 } = require('./seed');
@@ -550,8 +555,25 @@ function createApp(dbPath) {
 
   app.post('/api/qris/pay', requireAuth, requireAccount, (req, res) => {
     const b = req.body || {};
-    const merchant = String(b.merchant || '').trim();
-    const amount = validAmount(b.amount);
+    let merchant = String(b.merchant || '').trim();
+    let city = String(b.city || '').trim();
+    let amount = validAmount(b.amount);
+    // EMVCo payload path (camera scan / upload / paste in the demo UI):
+    // merchant + dynamic amount come from the payload after CRC validation;
+    // a client amount is only accepted for static QR (no tag 54).
+    if (b.payload) {
+      const parsed = parseQrisPayload(b.payload);
+      if (parsed.error) {
+        return res.status(400).json({
+          error: parsed.error === 'crc'
+            ? 'Kode QR rusak / CRC tidak cocok.' : 'Payload QRIS tidak valid.',
+          code: 'INVALID_QRIS_PAYLOAD',
+        });
+      }
+      merchant = parsed.name;
+      city = parsed.city;
+      if (parsed.amount) amount = parsed.amount;
+    }
     const fields = {};
     if (merchant.length < 2) fields.merchant = 'Nama merchant wajib diisi.';
     if (!amount) fields.amount = 'Nominal harus bilangan bulat rupiah lebih dari 0.';
@@ -561,11 +583,245 @@ function createApp(dbPath) {
     if (!checkPin(req, res)) return;
     const result = applyTransaction(req.account.id, {
       type: 'qris', direction: 'debit', amount,
-      description: `Pembayaran QRIS ke ${merchant}`, counterparty: merchant,
+      description: `Pembayaran QRIS ke ${merchant}${city ? ` (${city})` : ''}`,
+      counterparty: merchant,
     });
     if (!result) return insufficient(res);
     res.status(201).json({
-      transaction: txView(result.tx), balance: result.balance, simulated: true,
+      transaction: txView(result.tx), balance: result.balance,
+      merchant, city, amount, simulated: true,
+      note: 'Demo — tidak ada dana nyata yang berpindah.',
+    });
+  });
+
+  // ---------- e-wallet top-up (simulated) ----------
+  app.post('/api/ewallet/topup', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const wallet = EWALLETS[String(b.wallet || '').trim().toLowerCase().replace(/[\s-]/g, '')];
+    const phone = normalizePhone(b.phone);
+    const amount = validAmount(b.amount);
+    const fields = {};
+    if (!wallet) fields.wallet = `E-wallet harus salah satu: ${Object.values(EWALLETS).map((w) => w.id).join(', ')}.`;
+    if (!validPhone(phone)) fields.phone = 'Nomor HP harus format 08xxxxxxxxxx (9-14 digit).';
+    if (!amount || amount < EWALLET_MIN) {
+      fields.amount = `Nominal minimal Rp${EWALLET_MIN.toLocaleString('id-ID')}.`;
+    }
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data top up e-wallet tidak valid.', fields });
+    }
+    if (!checkPin(req, res)) return;
+    const recipientName = simulatedNameFor(phone);
+    const result = applyTransaction(req.account.id, {
+      type: 'ewallet', direction: 'debit', amount, fee: wallet.fee,
+      description: `Top up ${wallet.id} ${phone} a.n. ${recipientName}`,
+      counterparty: `${wallet.id} ${phone}`,
+    });
+    if (!result) return insufficient(res);
+    res.status(201).json({
+      transaction: txView(result.tx), balance: result.balance,
+      wallet: wallet.id, phone, recipientName, fee: wallet.fee,
+      total: amount + wallet.fee, simulated: true,
+    });
+  });
+
+  // ---------- pulsa & data packages (simulated) ----------
+  app.get('/api/pulsa/products', (req, res) => {
+    res.json({ pulsa: PULSA_PRODUCTS, data: DATA_PRODUCTS, simulated: true });
+  });
+  app.post('/api/pulsa', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const phone = normalizePhone(b.phone);
+    const operator = detectOperator(phone);
+    let product = ALL_PRODUCTS.find((p) => p.id === String(b.productId || '').toLowerCase());
+    if (!product && b.denomination) {
+      product = PULSA_PRODUCTS.find((p) => p.denom === Number(b.denomination));
+    }
+    if (!product && b.packageId) {
+      product = DATA_PRODUCTS.find((p) => p.id === String(b.packageId).toLowerCase());
+    }
+    const fields = {};
+    if (!validPhone(phone)) fields.phone = 'Nomor HP harus format 08xxxxxxxxxx (9-14 digit).';
+    else if (!operator) fields.phone = 'Operator tidak dikenali dari awalan nomor ini.';
+    if (!product) fields.productId = 'Produk tidak ditemukan. Lihat GET /api/pulsa/products.';
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data pembelian pulsa/data tidak valid.', fields });
+    }
+    if (!checkPin(req, res)) return;
+    const fee = product.kind === 'pulsa' ? product.price - product.denom : 0;
+    const nominal = product.kind === 'pulsa' ? product.denom : product.price;
+    const label = product.kind === 'data'
+      ? `Paket Data ${product.label} ${operator.name} ${product.days} hari`
+      : `Pulsa ${operator.name} Rp${product.denom.toLocaleString('id-ID')}`;
+    const result = applyTransaction(req.account.id, {
+      type: product.kind, direction: 'debit', amount: nominal, fee,
+      description: `${label} — ${phone}`, counterparty: `${operator.name} ${phone}`,
+    });
+    if (!result) return insufficient(res);
+    res.status(201).json({
+      transaction: txView(result.tx), balance: result.balance,
+      operator: operator.name, phone, product, fee, total: product.price, simulated: true,
+    });
+  });
+
+  // ---------- crypto investment (simulated prices, no real assets) ----------
+  function holdingsView(accountId) {
+    const rows = db.prepare(
+      'SELECT * FROM crypto_holdings WHERE account_id = ? AND qty > 0').all(accountId);
+    const holdings = rows.map((r) => {
+      const price = cryptoPrice(r.coin).priceIdr;
+      const value = Math.round(r.qty * price);
+      const cost = Math.round(r.qty * r.avg_cost);
+      return {
+        coin: r.coin, qty: r.qty, avgCost: Math.round(r.avg_cost),
+        priceIdr: price, value, cost, profitLoss: value - cost,
+        profitLossPct: cost ? Math.round(((value - cost) / cost) * 10000) / 100 : 0,
+      };
+    });
+    const totalValue = holdings.reduce((a, h) => a + h.value, 0);
+    const totalCost = holdings.reduce((a, h) => a + h.cost, 0);
+    return {
+      holdings, totalValue, totalCost, profitLoss: totalValue - totalCost,
+      profitLossPct: totalCost
+        ? Math.round(((totalValue - totalCost) / totalCost) * 10000) / 100 : 0,
+    };
+  }
+  app.get('/api/crypto/prices', (req, res) => {
+    res.json({
+      coins: cryptoPrices(), feeRate: CRYPTO_FEE_RATE, minBuy: CRYPTO_MIN_BUY,
+      disclaimer: 'Harga simulasi untuk demo — bukan harga pasar sungguhan dan bukan nasihat investasi.',
+      simulated: true,
+    });
+  });
+  app.get('/api/crypto/holdings', requireAuth, requireAccount, (req, res) => {
+    res.json({ portfolio: holdingsView(req.account.id), simulated: true });
+  });
+  /**
+   * Atomic crypto trade: balance + transaction + holding in one DB
+   * transaction. side 'buy': debit amountIdr (fee inside), credit qty.
+   * side 'sell': debit qty, credit gross - fee.
+   */
+  function applyCryptoTrade(accountId, { side, coin, priceIdr, amountIdr, percent, qtyWanted }) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const account = db.prepare('SELECT * FROM accounts WHERE id = ?').get(accountId);
+      const holding = db.prepare(
+        'SELECT * FROM crypto_holdings WHERE account_id = ? AND coin = ?').get(accountId, coin)
+        || { qty: 0, avg_cost: 0 };
+      let fee; let qty; let balance; let txAmount; let profitLoss = null;
+      if (side === 'buy') {
+        fee = Math.round(amountIdr * CRYPTO_FEE_RATE);
+        const net = amountIdr - fee;
+        qty = net / priceIdr;
+        if (account.balance < amountIdr) { db.exec('ROLLBACK'); return null; }
+        balance = account.balance - amountIdr;
+        txAmount = net;
+        const newQty = holding.qty + qty;
+        const avgCost = newQty ? (holding.qty * holding.avg_cost + net) / newQty : 0;
+        db.prepare(`INSERT INTO crypto_holdings (account_id, coin, qty, avg_cost, updated_at)
+          VALUES (?, ?, ?, ?, datetime('now'))
+          ON CONFLICT(account_id, coin) DO UPDATE SET qty = excluded.qty,
+            avg_cost = excluded.avg_cost, updated_at = excluded.updated_at`)
+          .run(accountId, coin, newQty, avgCost);
+      } else {
+        if (holding.qty <= 0) { db.exec('ROLLBACK'); return { noHolding: true }; }
+        if (percent) qty = holding.qty * percent / 100;
+        else if (qtyWanted) qty = qtyWanted;
+        else qty = amountIdr / priceIdr;
+        if (!(qty > 0) || qty > holding.qty + 1e-12) {
+          db.exec('ROLLBACK'); return { noHolding: true };
+        }
+        qty = Math.min(qty, holding.qty);
+        const gross = Math.floor(qty * priceIdr);
+        fee = Math.round(gross * CRYPTO_FEE_RATE);
+        const credit = gross - fee;
+        profitLoss = Math.round(credit - qty * holding.avg_cost);
+        balance = account.balance + credit;
+        txAmount = gross;
+        const newQty = Math.max(0, holding.qty - qty);
+        db.prepare(`INSERT INTO crypto_holdings (account_id, coin, qty, avg_cost, updated_at)
+          VALUES (?, ?, ?, ?, datetime('now'))
+          ON CONFLICT(account_id, coin) DO UPDATE SET qty = excluded.qty,
+            avg_cost = excluded.avg_cost, updated_at = excluded.updated_at`)
+          .run(accountId, coin, newQty, newQty < 1e-12 ? 0 : holding.avg_cost);
+        var sellCredit = credit;
+      }
+      db.prepare('UPDATE accounts SET balance = ? WHERE id = ?').run(balance, accountId);
+      const info = db.prepare(`
+        INSERT INTO transactions (account_id, type, direction, amount, fee, balance_after,
+          description, counterparty, reference) VALUES (?, 'crypto', ?, ?, ?, ?, ?, ?, ?)`)
+        .run(accountId, side === 'buy' ? 'debit' : 'credit', txAmount, fee, balance,
+          `${side === 'buy' ? 'Beli' : 'Jual'} ${coin} ${qty} @ Rp${priceIdr.toLocaleString('id-ID')} (simulasi)`,
+          `Crypto ${coin}`, reference());
+      const tx = db.prepare('SELECT * FROM transactions WHERE id = ?').get(info.lastInsertRowid);
+      db.exec('COMMIT');
+      return { tx, balance, fee, qty, profitLoss, credit: sellCredit };
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+  app.post('/api/crypto/buy', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const coin = String(b.coin || '').trim().toUpperCase();
+    const amount = validAmount(b.amountIdr !== undefined ? b.amountIdr : b.amount);
+    const fields = {};
+    if (!COINS.some((c) => c.sym === coin)) {
+      fields.coin = `Koin harus salah satu: ${COINS.map((c) => c.sym).join(', ')}.`;
+    }
+    if (!amount || amount < CRYPTO_MIN_BUY) {
+      fields.amountIdr = `Nominal beli minimal Rp${CRYPTO_MIN_BUY.toLocaleString('id-ID')}.`;
+    }
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data pembelian crypto tidak valid.', fields });
+    }
+    if (!checkPin(req, res)) return;
+    const price = cryptoPrice(coin);
+    const result = applyCryptoTrade(req.account.id, {
+      side: 'buy', coin, priceIdr: price.priceIdr, amountIdr: amount,
+    });
+    if (!result) return insufficient(res);
+    res.status(201).json({
+      transaction: txView(result.tx), balance: result.balance, coin,
+      priceIdr: price.priceIdr, qty: result.qty, fee: result.fee,
+      portfolio: holdingsView(req.account.id), simulated: true,
+    });
+  });
+  app.post('/api/crypto/sell', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const coin = String(b.coin || '').trim().toUpperCase();
+    const percent = b.percent === undefined ? null : Number(b.percent);
+    const amount = b.amountIdr === undefined && b.amount === undefined
+      ? null : validAmount(b.amountIdr !== undefined ? b.amountIdr : b.amount);
+    const qtyWanted = b.qty === undefined ? null : Number(b.qty);
+    const fields = {};
+    if (!COINS.some((c) => c.sym === coin)) {
+      fields.coin = `Koin harus salah satu: ${COINS.map((c) => c.sym).join(', ')}.`;
+    }
+    const modes = [percent !== null, amount !== null, qtyWanted !== null].filter(Boolean).length;
+    if (modes !== 1) fields.percent = 'Isi salah satu: percent (1-100), amountIdr, atau qty.';
+    if (percent !== null && !(percent > 0 && percent <= 100)) {
+      fields.percent = 'percent harus antara 1 dan 100.';
+    }
+    if (qtyWanted !== null && !(qtyWanted > 0)) fields.qty = 'qty harus lebih dari 0.';
+    if (Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Data penjualan crypto tidak valid.', fields });
+    }
+    if (!checkPin(req, res)) return;
+    const price = cryptoPrice(coin);
+    const result = applyCryptoTrade(req.account.id, {
+      side: 'sell', coin, priceIdr: price.priceIdr,
+      amountIdr: amount, percent, qtyWanted,
+    });
+    if (!result || result.noHolding) {
+      return res.status(400).json({
+        error: 'Kepemilikan koin tidak cukup.', code: 'INSUFFICIENT_HOLDING',
+      });
+    }
+    res.status(201).json({
+      transaction: txView(result.tx), balance: result.balance, coin,
+      priceIdr: price.priceIdr, qty: result.qty, fee: result.fee,
+      credit: result.credit, profitLoss: result.profitLoss,
+      portfolio: holdingsView(req.account.id), simulated: true,
     });
   });
 

@@ -3,7 +3,8 @@
 Indonesian digital banking demo (MyBCA-style, blue `#005BAC`) in the Chainly
 ecosystem: register or sign in with ChainlySSO, complete a simulated KYC to
 open an account at a chosen branch, get a virtual debit card, request a
-physical card, then transfer, top up, pay bills and pay with QRIS.
+physical card, then transfer, top up e-wallets, buy mobile credit & data packages, scan/pay
+QRIS and invest in simulated crypto.
 
 Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
 `node:sqlite`. No build step.
@@ -26,10 +27,30 @@ Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
   `branch code (3) + 6 random digits + Luhn check digit`, unique in the DB
   (collision retry). Example: branch `101` → `1012345672`.
 - **Banking** — balance/account view, transfers (Rp0 same-bank, Rp6.500
-  other banks), top-up, bill payments (pulsa, listrik, BPJS, internet) and
-  QRIS payments. All money is integer rupiah; every movement is recorded
-  with its running balance inside a SQLite transaction. PIN required for
+  other banks), top-up, bill payments (listrik, BPJS, internet) and QRIS
+  payments. All money is integer rupiah; every movement is recorded with
+  its running balance inside a SQLite transaction. PIN required for
   money-out operations.
+- **E-Wallet top-up (simulated)** — DANA (fee Rp1.000), OVO (Rp1.500),
+  GoPay (Rp1.000), ShopeePay (Rp1.500), LinkAja (Rp1.000); Indonesian
+  mobile validation (`08…`/`+62…`) and a deterministic simulated
+  recipient-name detection.
+- **Pulsa & data packages (simulated)** — operator auto-detected from the
+  number prefix (Telkomsel, Indosat, XL, Axis, Tri, Smartfren); pulsa
+  Rp5.000–Rp100.000 with a Rp1.500 service markup, data packages
+  1 GB–Unlimited with validity periods.
+- **QRIS EMVCo payloads** — build/parse real EMVCo TLV payloads with
+  CRC16-CCITT validation (tags 00/01/26/52/53=360/54/55/58=ID/59/60/61/62/63).
+  `POST /api/qris/pay` accepts a scanned `payload` (dynamic amount from
+  tag 54 wins over any client amount) or the legacy merchant+amount.
+  The live demo UI adds a real camera scanner (`getUserMedia` rear camera
+  + inlined jsQR decoder, torch when supported), a scannable receive QR,
+  image-upload decoding and manual payload entry.
+- **Crypto investment (simulated)** — BTC/ETH/SOL/USDT/BNB/XRP with
+  simulated IDR/USD prices that drift every 3 seconds (base ≈ BTC
+  Rp1,7 M, ETH Rp55 jt, SOL Rp3,5 jt, USDT Rp16.500, BNB Rp11 jt,
+  XRP Rp35 rb), 0,1% buy/sell fee, per-account holdings with average
+  cost and profit/loss. **Not real assets and not investment advice.**
 - **Virtual debit card** — issued on KYC approval (and seeded for the demo
   user): 16-digit Luhn-valid number, expiry MM/YY (+4 years), 3-digit CVV,
   cardholder name from KYC. Masked everywhere except the PIN-gated reveal
@@ -87,8 +108,15 @@ for validation failures. Auth uses the `chainlybank_session` HttpOnly cookie.
 | `POST /api/transfer` | ✓ + account | `{ bank, destinationAccount, destinationName?, amount, pin, note? }`; a number found in the ChainlyBank directory is auto-detected as same-bank (name from directory, fee Rp0, recipient credited atomically with an incoming history entry); unknown ChainlyBank numbers are rejected 404; other banks Rp6.500 |
 | `POST /api/topup` | ✓ + account | `{ amount, method }` |
 | `POST /api/payments` | ✓ + account | `{ type: pulsa\|listrik\|bpjs\|internet, customerId, amount, pin }` |
-| `POST /api/qris/pay` | ✓ + account | `{ merchant, amount, pin }` |
-| `GET /api/transactions?type=` | ✓ + account | History, newest first, with running balance; filter by `opening\|transfer\|topup\|payment\|qris` |
+| `POST /api/ewallet/topup` | ✓ + account | `{ wallet: DANA\|OVO\|GoPay\|ShopeePay\|LinkAja, phone, amount, pin }` — fee per wallet, simulated recipient name |
+| `GET /api/pulsa/products` | – | Pulsa denominations + data package catalog |
+| `POST /api/pulsa` | ✓ + account | `{ phone, productId: pulsa-50000\|data-5gb\|…, pin }` — operator auto-detected from prefix |
+| `POST /api/qris/pay` | ✓ + account | `{ merchant, amount, pin }` or `{ payload, amount?, pin }` — EMVCo payload parsed + CRC-validated, dynamic tag-54 amount wins |
+| `GET /api/crypto/prices` | – | Simulated coin prices (IDR/USD, 24h change), fee rate, disclaimer |
+| `GET /api/crypto/holdings` | ✓ + account | Holdings with avg cost, value and P/L |
+| `POST /api/crypto/buy` | ✓ + account | `{ coin, amountIdr, pin }` — 0,1% fee inside the amount, min Rp10.000 |
+| `POST /api/crypto/sell` | ✓ + account | `{ coin, percent\|amountIdr\|qty, pin }` — 0,1% fee, returns credit + realized P/L |
+| `GET /api/transactions?type=` | ✓ + account | History, newest first, with running balance; filter by `opening\|transfer\|topup\|payment\|qris\|ewallet\|pulsa\|data\|crypto` |
 | `GET /api/cards` | ✓ + account | Virtual card (masked) + physical card request (if any) |
 | `POST /api/cards/virtual/reveal` | ✓ + account | `{ pin }` → full number, expiry, CVV (demo) |
 | `POST /api/cards/virtual/freeze` | ✓ + account | `{ frozen: boolean }` |
@@ -184,6 +212,7 @@ server.js            entry point
 src/app.js           createApp(dbPath) -> { app, db }, all routes
 src/db.js            schema, branches, account-number generation (Luhn)
 src/auth.js          scrypt password/PIN hashing, HMAC session cookie
+src/services.js      e-wallet/pulsa catalogs, operator prefixes, QRIS EMVCo build/parse, simulated crypto prices
 src/seed.js          demo/admin users, demo KYC/account/card/history
 public/index.html    landing page (blue #005BAC) with API docs + demo logins
 tests/               node:test suite (ephemeral port + temp DB)

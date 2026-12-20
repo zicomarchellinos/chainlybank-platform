@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS transactions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   account_id INTEGER NOT NULL REFERENCES accounts(id),
-  type TEXT NOT NULL CHECK (type IN ('opening','transfer','topup','payment','qris')),
+  type TEXT NOT NULL CHECK (type IN ('opening','transfer','topup','payment','qris','ewallet','pulsa','data','crypto')),
   direction TEXT NOT NULL CHECK (direction IN ('debit','credit')),
   amount INTEGER NOT NULL CHECK (amount > 0),
   fee INTEGER NOT NULL DEFAULT 0 CHECK (fee >= 0),
@@ -131,6 +131,16 @@ CREATE TABLE IF NOT EXISTS physical_card_requests (
   received_at TEXT,
   activated_at TEXT
 );
+
+-- Simulated crypto holdings per account (demo prices, no real assets).
+CREATE TABLE IF NOT EXISTS crypto_holdings (
+  account_id INTEGER NOT NULL REFERENCES accounts(id),
+  coin TEXT NOT NULL,
+  qty REAL NOT NULL DEFAULT 0 CHECK (qty >= 0),
+  avg_cost REAL NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (account_id, coin)
+);
 `;
 
 /** Luhn check digit for a numeric payload (the digit that makes it Luhn-valid). */
@@ -176,6 +186,33 @@ function openDb(dbPath) {
   const db = new DatabaseSync(resolved);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  // Migrate older databases: widen the transactions.type CHECK to include
+  // ewallet/pulsa/data/crypto (CREATE TABLE IF NOT EXISTS cannot alter it).
+  const txSql = db.prepare(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'transactions'").get();
+  if (txSql && !txSql.sql.includes("'ewallet'")) {
+    db.exec(`PRAGMA foreign_keys = OFF;
+      BEGIN IMMEDIATE;
+      ALTER TABLE transactions RENAME TO transactions_old;
+      CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER NOT NULL REFERENCES accounts(id),
+        type TEXT NOT NULL CHECK (type IN ('opening','transfer','topup','payment','qris','ewallet','pulsa','data','crypto')),
+        direction TEXT NOT NULL CHECK (direction IN ('debit','credit')),
+        amount INTEGER NOT NULL CHECK (amount > 0),
+        fee INTEGER NOT NULL DEFAULT 0 CHECK (fee >= 0),
+        balance_after INTEGER NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        counterparty TEXT NOT NULL DEFAULT '',
+        reference TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO transactions SELECT * FROM transactions_old;
+      DROP TABLE transactions_old;
+      CREATE INDEX IF NOT EXISTS idx_tx_account ON transactions(account_id, id DESC);
+      COMMIT;
+      PRAGMA foreign_keys = ON;`);
+  }
   const insertBranch = db.prepare(
     'INSERT OR IGNORE INTO branches (code, name, city, address) VALUES (?, ?, ?, ?)');
   for (const b of BRANCHES) insertBranch.run(b.code, b.name, b.city, b.address);
