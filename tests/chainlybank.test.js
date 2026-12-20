@@ -290,14 +290,15 @@ test('transfer: wrong PIN, insufficient, same-bank free, other-bank fee Rp6.500'
   assert.equal(same.data.transaction.balanceAfter, 4750000);
   assert.match(same.data.transaction.reference, /^CB-\d{8}-[0-9A-F]{6}$/);
 
+  // Transfer hanya sesama ChainlyBank: bank lain / nomor tak terdaftar ditolak
   const other = await transfer({
     bank: 'Bank Lain', destinationAccount: '1234567890', destinationName: 'Sari Wulandari',
     amount: 100000,
   });
-  assert.equal(other.status, 201);
-  assert.equal(other.data.fee, 6500, 'other-bank fee Rp6.500');
-  assert.equal(other.data.transaction.total, 106500);
-  assert.equal(other.data.balance, 4750000 - 106500);
+  assert.equal(other.status, 404, 'other-bank transfer rejected');
+  assert.equal(other.data.code, 'ACCOUNT_NOT_FOUND');
+  assert.equal((await req('GET', '/api/account', { jar: 'rina' })).data.account.balance, 4750000,
+    'balance untouched by rejected other-bank transfer');
 });
 
 test('topup, bill payments (pulsa/listrik/bpjs/internet), QRIS', async () => {
@@ -305,7 +306,7 @@ test('topup, bill payments (pulsa/listrik/bpjs/internet), QRIS', async () => {
     jar: 'rina', body: { amount: 500000, method: 'virtual-account' },
   });
   assert.equal(topup.status, 201);
-  assert.equal(topup.data.balance, 4643500 + 500000);
+  assert.equal(topup.data.balance, 4750000 + 500000);
   assert.equal((await req('POST', '/api/topup', {
     jar: 'rina', body: { amount: 0, method: 'virtual-account' },
   })).status, 400);
@@ -329,7 +330,7 @@ test('topup, bill payments (pulsa/listrik/bpjs/internet), QRIS', async () => {
   });
   assert.equal(qris.status, 201);
   assert.equal(qris.data.transaction.type, 'qris');
-  assert.equal(qris.data.balance, 5143500 - 4 * 50000 - 35000);
+  assert.equal(qris.data.balance, 5250000 - 4 * 50000 - 35000);
 });
 
 test('transaction history: running balance + type filter', async () => {
@@ -345,7 +346,7 @@ test('transaction history: running balance + type filter', async () => {
   assert.equal(all.data.balance, account.data.account.balance);
 
   const transfers = await req('GET', '/api/transactions?type=transfer', { jar: 'rina' });
-  assert.equal(transfers.data.transactions.length, 2);
+  assert.equal(transfers.data.transactions.length, 1);
   assert.ok(transfers.data.transactions.every((t) => t.type === 'transfer'));
   const qris = await req('GET', '/api/transactions?type=qris', { jar: 'rina' });
   assert.equal(qris.data.transactions.length, 1);

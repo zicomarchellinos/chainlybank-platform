@@ -205,6 +205,22 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;padding:22px 20px 10
 .dest-verified{color:#0B7A43;font-weight:800;font-size:.8rem}
 .dest-notfound{background:#FDECEC;border:1.5px solid #F5B5B5;color:#8F1D1D;border-radius:14px;padding:11px 14px;margin-top:12px;font-weight:700;font-size:.9rem}
 .dest-hint{color:var(--muted);font-size:.85rem;margin-top:10px}
+.tf-only{display:flex;gap:12px;align-items:center;background:linear-gradient(120deg,#005BAC,#0A7BD6);color:#fff;border-radius:16px;padding:13px 15px;margin-bottom:16px}
+.tf-only .tf-ico{font-size:1.5rem;flex:none}
+.tf-only b{display:block;font-size:.98rem}
+.tf-only small{opacity:.88;line-height:1.35;display:block}
+#f_tfAcct{font-variant-numeric:tabular-nums;letter-spacing:.14em;font-weight:800;font-size:1.08rem}
+.dest-found{position:relative}
+.dest-check{margin-left:auto;flex:none;width:30px;height:30px;border-radius:50%;background:#0B7A43;color:#fff;display:grid;place-items:center;font-weight:900}
+.dest-fav{flex:none;font-size:1.25rem;line-height:1;padding:6px}
+.dest-loading{display:flex;gap:10px;align-items:center;background:#F2F8FE;border:1.5px solid #D6E9FA;border-radius:16px;padding:12px 14px;margin-top:12px;color:var(--muted);font-weight:700;font-size:.9rem}
+.tf-spin{width:18px;height:18px;flex:none;border-radius:50%;border:3px solid #B9D9F8;border-top-color:#005BAC;animation:tfspin .7s linear infinite}
+@keyframes tfspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.tf-spin{animation:none}}
+.recip-chip{flex:0 0 auto;display:flex;align-items:center;gap:9px;background:#fff;border:1.5px solid #D6E9FA;border-radius:999px;padding:7px 14px 7px 7px;text-align:left}
+.recip-chip .ava{width:34px;height:34px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:800;font-size:.78rem;flex:none}
+.recip-chip b{display:block;font-size:.85rem;color:#0B2A52;line-height:1.15}
+.recip-chip small{color:var(--muted);font-size:.72rem;font-variant-numeric:tabular-nums}
 .notif-item{display:flex;gap:12px;padding:13px 2px;border-bottom:1px solid #E3EDF7;text-align:left;width:100%}
 .notif-item .ic{width:40px;height:40px;border-radius:50%;background:#EAF4FF;display:grid;place-items:center;flex:none}
 .notif-item small{color:var(--muted);display:block}
@@ -513,7 +529,6 @@ var BRANCHES=[
  {code:"801",name:"Denpasar Renon",city:"Denpasar",addr:"Jl. Raya Puputan No. 16, Denpasar"},
  {code:"802",name:"Balikpapan MT Haryono",city:"Balikpapan",addr:"Jl. MT Haryono No. 77, Balikpapan"}
 ];
-var BANKS=["ChainlyBank","BCA","BRI","BNI","Mandiri","BSI","CIMB Niaga","Danamon","Permata","Jenius","SeaBank","GoPay","DANA","OVO","ShopeePay"];
 var I18N={
 id:{
  demoBar:"<b>Demo portofolio.</b> Jangan masukkan NIK / foto KTP asli. Semua data hanya tersimpan di browser ini, bukan bank sungguhan.",
@@ -565,8 +580,8 @@ id:{
  hello:"Halo",balance:"Saldo Rekening",showBal:"Tampilkan saldo",hideBal:"Sembunyikan saldo",
  transfer:"Transfer",topup:"Top Up",pay:"Pembayaran",qris:"QRIS",history:"Mutasi",home:"Beranda",card:"Kartu",profile:"Profil",
  recent:"Transaksi Terakhir",seeAll:"Lihat semua",noTx:"Belum ada transaksi.",
- destBank:"Bank / e-wallet tujuan",destAcct:"Nomor rekening / HP tujuan",destName:"Nama penerima",amount:"Nominal (Rp)",
- feeNote:"Biaya transfer antarbank Rp6.500, sesama ChainlyBank gratis.",
+ destBank:"Bank tujuan",destAcct:"Nomor rekening ChainlyBank tujuan",destName:"Nama penerima",amount:"Nominal (Rp)",
+ feeNote:"Transfer hanya ke sesama ChainlyBank • Biaya Rp0",
  sendNow:"Transfer Sekarang",enterPin:"Masukkan PIN Transaksi",pinWrong:"PIN salah. Coba lagi.",
  insufficient:"Saldo tidak mencukupi.",invalidAmt:"Nominal tidak valid.",
  txSuccess:"Transaksi Berhasil ✓",done:"Selesai",refNo:"No. Referensi",
@@ -608,8 +623,8 @@ id:{
  eligibility:"Syarat",notEligible:"Belum memenuhi syarat saldo minimum untuk tipe ini.",
  selectedLbl:"Dipilih",upgradeNote:"Upgrade berlaku langsung setelah konfirmasi PIN (demo).",
  dailyMax:"Limit harian maks",onlineMax:"Limit online maks",
- cbCustomer:"Nasabah ChainlyBank ✓",acctNotFound:"Nomor rekening ChainlyBank tidak ditemukan. Periksa lagi nomornya.",
- acctChecking:"Masukkan 10 digit nomor rekening ChainlyBank, nama penerima terdeteksi otomatis.",
+ cbCustomer:"Nasabah ChainlyBank ✓",acctNotFound:"Nomor rekening tidak terdaftar di ChainlyBank. Periksa lagi nomornya.",
+ acctChecking:"Masukkan 10 digit nomor rekening ChainlyBank, nama penerima terdeteksi otomatis.",onlyCB:"Sesama ChainlyBank saja",onlyCBSub:"Transfer hanya bisa ke rekening ChainlyBank. Nama penerima terdeteksi otomatis saat nomor dimasukkan.",checkingName:"Mendeteksi nama penerima…",demoTry:"Coba nomor demo",recentRecipients:"Penerima terakhir",favRecipients:"Penerima favorit",nameAutoPh:"Otomatis terisi setelah nomor valid",digitsOf:"digit",
  selfTransfer:"Tidak dapat transfer ke rekening sendiri.",fundsArrived:"Dana masuk ke rekening",
  notifications:"Notifikasi",noNotif:"Belum ada notifikasi.",incomingFrom:"Transfer masuk dari",
  freeFee:"Biaya Rp0 (sesama ChainlyBank)",detectedName:"Nama terdeteksi otomatis",
@@ -640,7 +655,7 @@ id:{
  qrisOwnNote:"Ini QR rekening kamu sendiri: dana keluar lalu masuk kembali, saldo tidak berubah (biaya Rp0).",
  qrisPendingNote:"Rekening tujuan belum terdaftar di demo ini — kredit dicatat sebagai pending dan masuk saat rekening itu dibuka di browser ini.",
  qrisSettlement:"Status dana",qrisCreditedTo:"Dikreditkan ke rekening",
- qrisSyncWait:"Sinkron aktif — menunggu pembayaran masuk ke rekening ini…",qrisSyncConnecting:"Menghubungkan sinkronisasi pembayaran…",qrisSyncOff:"Sinkronisasi pembayaran offline — dana masuk saat koneksi kembali.",qrisSentToDest:"Dana dikirim ke tujuan — saldo tujuan bertambah otomatis (lintas perangkat).",qrisInToast:"QRIS masuk",reviewTransfer:"Review Transfer",checkAgain:"Periksa Kembali / Ubah",confirmSend:"Konfirmasi & Kirim",balanceAfter:"Saldo setelah transfer",senderAccount:"Rekening pengirim",totalDebit:"Total debit",transferDate:"Tanggal & waktu",transferInToast:"Transfer masuk",acctCheckingRemote:"Memeriksa rekening ChainlyBank di perangkat lain…",externalSim:"Bank eksternal (simulasi demo — dana tidak masuk ke rekening ChainlyBank)",reviewNote:"Periksa lagi detailnya. Dana baru berpindah setelah kamu menekan Konfirmasi & Kirim lalu memasukkan PIN.",
+ qrisSyncWait:"Sinkron aktif — menunggu pembayaran masuk ke rekening ini…",qrisSyncConnecting:"Menghubungkan sinkronisasi pembayaran…",qrisSyncOff:"Sinkronisasi pembayaran offline — dana masuk saat koneksi kembali.",qrisSentToDest:"Dana dikirim ke tujuan — saldo tujuan bertambah otomatis (lintas perangkat).",qrisInToast:"QRIS masuk",reviewTransfer:"Review Transfer",checkAgain:"Periksa Kembali / Ubah",confirmSend:"Konfirmasi & Kirim",balanceAfter:"Saldo setelah transfer",senderAccount:"Rekening pengirim",totalDebit:"Total debit",transferDate:"Tanggal & waktu",transferInToast:"Transfer masuk",acctCheckingRemote:"Memeriksa rekening ChainlyBank di perangkat lain…",reviewNote:"Periksa lagi detailnya. Dana baru berpindah setelah kamu menekan Konfirmasi & Kirim lalu memasukkan PIN.",
  scanStarting:"Menyiapkan kamera… izinkan akses kamera bila diminta browser.",
  scanAim:"Arahkan kamera ke kode QRIS di dalam bingkai…",scanDecoding:"Membaca kode QR…",
  torch:"Senter",cancelScan:"Batal",retryCamera:"Coba Kamera Lagi",
@@ -710,8 +725,8 @@ en:{
  hello:"Hello",balance:"Account Balance",showBal:"Show balance",hideBal:"Hide balance",
  transfer:"Transfer",topup:"Top Up",pay:"Payments",qris:"QRIS",history:"History",home:"Home",card:"Card",profile:"Profile",
  recent:"Recent Transactions",seeAll:"See all",noTx:"No transactions yet.",
- destBank:"Destination bank / e-wallet",destAcct:"Destination account / mobile",destName:"Recipient name",amount:"Amount (Rp)",
- feeNote:"Interbank transfer fee Rp6,500; ChainlyBank-to-ChainlyBank is free.",
+ destBank:"Destination bank",destAcct:"Destination ChainlyBank account number",destName:"Recipient name",amount:"Amount (Rp)",
+ feeNote:"Transfers only to fellow ChainlyBank accounts • Rp0 fee",
  sendNow:"Transfer Now",enterPin:"Enter Transaction PIN",pinWrong:"Wrong PIN. Try again.",
  insufficient:"Insufficient balance.",invalidAmt:"Invalid amount.",
  txSuccess:"Transaction Successful ✓",done:"Done",refNo:"Reference No.",
@@ -753,8 +768,8 @@ en:{
  eligibility:"Eligibility",notEligible:"You do not yet meet the minimum balance for this type.",
  selectedLbl:"Selected",upgradeNote:"Upgrade applies immediately after PIN confirmation (demo).",
  dailyMax:"Max daily limit",onlineMax:"Max online limit",
- cbCustomer:"ChainlyBank customer ✓",acctNotFound:"ChainlyBank account number not found. Please check the number.",
- acctChecking:"Enter the 10-digit ChainlyBank account number; the recipient name is detected automatically.",
+ cbCustomer:"ChainlyBank customer ✓",acctNotFound:"This account number is not registered with ChainlyBank. Please check the number.",
+ acctChecking:"Enter the 10-digit ChainlyBank account number; the recipient name is detected automatically.",onlyCB:"ChainlyBank to ChainlyBank only",onlyCBSub:"Transfers can only go to a ChainlyBank account. The recipient name is detected automatically as you type the number.",checkingName:"Detecting recipient name…",demoTry:"Try a demo number",recentRecipients:"Recent recipients",favRecipients:"Favorite recipients",nameAutoPh:"Filled automatically once the number is valid",digitsOf:"digits",
  selfTransfer:"You cannot transfer to your own account.",fundsArrived:"Funds received in account of",
  notifications:"Notifications",noNotif:"No notifications yet.",incomingFrom:"Incoming transfer from",
  freeFee:"Rp0 fee (ChainlyBank to ChainlyBank)",detectedName:"Name detected automatically",
@@ -785,7 +800,7 @@ en:{
  qrisOwnNote:"This is your own account QR: funds go out and come back in, balance unchanged (Rp0 fee).",
  qrisPendingNote:"Destination account is not registered in this demo yet — the credit is recorded as pending and lands when that account is opened in this browser.",
  qrisSettlement:"Funds status",qrisCreditedTo:"Credited to account",
- qrisSyncWait:"Sync active — waiting for incoming payments to this account…",qrisSyncConnecting:"Connecting payment sync…",qrisSyncOff:"Payment sync offline — funds land when the connection returns.",qrisSentToDest:"Funds sent to destination — destination balance updates automatically (cross-device).",qrisInToast:"QRIS received",reviewTransfer:"Review Transfer",checkAgain:"Check Again / Edit",confirmSend:"Confirm & Send",balanceAfter:"Balance after transfer",senderAccount:"Sender account",totalDebit:"Total debit",transferDate:"Date & time",transferInToast:"Transfer received",acctCheckingRemote:"Checking ChainlyBank account on other devices…",externalSim:"External bank (demo simulation — funds do not land in a ChainlyBank account)",reviewNote:"Please re-check the details. Funds only move after you tap Confirm & Send and enter your PIN.",
+ qrisSyncWait:"Sync active — waiting for incoming payments to this account…",qrisSyncConnecting:"Connecting payment sync…",qrisSyncOff:"Payment sync offline — funds land when the connection returns.",qrisSentToDest:"Funds sent to destination — destination balance updates automatically (cross-device).",qrisInToast:"QRIS received",reviewTransfer:"Review Transfer",checkAgain:"Check Again / Edit",confirmSend:"Confirm & Send",balanceAfter:"Balance after transfer",senderAccount:"Sender account",totalDebit:"Total debit",transferDate:"Date & time",transferInToast:"Transfer received",acctCheckingRemote:"Checking ChainlyBank account on other devices…",reviewNote:"Please re-check the details. Funds only move after you tap Confirm & Send and enter your PIN.",
  scanStarting:"Preparing camera… allow camera access if your browser asks.",
  scanAim:"Point the camera at the QRIS code inside the frame…",scanDecoding:"Reading QR code…",
  torch:"Torch",cancelScan:"Cancel",retryCamera:"Try Camera Again",
@@ -837,7 +852,7 @@ var ACCOUNT_TYPES=[
  {id:"muda",icon:"🎓",name:{id:"Tabungan Muda / Pelajar",en:"Youth / Student Savings"},fee:0,minBalance:0,transferLimit:10000000,
   desc:{id:"Usia 17–25 tahun. Tanpa biaya bulanan & saldo minimum, cocok untuk pelajar/mahasiswa.",en:"Age 17–25. No monthly fee or minimum balance, ideal for students."}},
  {id:"prioritas",icon:"👑",name:{id:"Tabungan Prioritas / Premium",en:"Priority / Premium Savings"},fee:50000,minBalance:50000000,transferLimit:250000000,
-  desc:{id:"Layanan prioritas, limit besar, bebas biaya antarbank, relationship manager (demo).",en:"Priority service, high limits, free interbank transfers, relationship manager (demo)."}},
+  desc:{id:"Layanan prioritas, limit besar, bebas biaya transfer sesama ChainlyBank, relationship manager (demo).",en:"Priority service, high limits, free ChainlyBank transfers, relationship manager (demo)."}},
  {id:"giro",icon:"🏢",name:{id:"Giro Bisnis",en:"Business Current Account"},fee:25000,minBalance:1000000,transferLimit:200000000,
   desc:{id:"Untuk usaha: transaksi volume besar, laporan mutasi bisnis, multi-pengguna (demo).",en:"For businesses: high-volume transactions, business statements, multi-user (demo)."}}
 ];
@@ -1716,7 +1731,8 @@ function downloadReceipt(id){
 }
 function transferAgain(id){
   var x=findTx(id);if(!x)return;enrichTx(x);
-  S.tfPrefill={bank:x.recipientBank,acct:x.recipientAcct,name:x.recipientName,ccy:x.fx?x.fx.ccy:"IDR",note:x.note&&x.note!=="-"?x.note:""};
+  var againAcct=(x.recipientBank==="ChainlyBank"&&/^\d{10}$/.test(x.recipientAcct||""))?x.recipientAcct:"";
+  S.tfPrefill={acct:againAcct,name:againAcct?x.recipientName:"",ccy:x.fx?x.fx.ccy:"IDR",note:x.note&&x.note!=="-"?x.note:""};
   save();closeModal();go("transfer");
 }
 function reportProblem(id){
@@ -1896,7 +1912,7 @@ function fxCalc(){
   var foreign=parseFloat((SEND&&SEND.amt)||"0")||0;
   var mid=fxMid(ccy),bank=fxBankRate(ccy);
   var idrNominal=ccy==="IDR"?Math.round(foreign):Math.round(foreign*bank);
-  var fee=(SEND&&SEND.bank==="ChainlyBank"?0:6500)+(ccy!=="IDR"?25000:0);
+  var fee=(ccy!=="IDR"?25000:0); /* sesama ChainlyBank: biaya transfer Rp0 */
   return {ccy:ccy,foreign:foreign,mid:mid,bank:bank,idrNominal:idrNominal,fee:fee,total:idrNominal+fee};
 }
 function fxChipsHtml(){
@@ -1958,68 +1974,124 @@ function fxHomeWidget(){
 }
 
 var SEND=null;
+var TF_TIMER=null,TF_CHECKED="";
+function fmtAcct(n){n=String(n||"").replace(/\D/g,"").slice(0,10);
+  return [n.slice(0,3),n.slice(3,6),n.slice(6,10)].filter(Boolean).join(" ")}
+function maskAcct(n){n=String(n||"");return n.length>6?n.slice(0,3)+"•••"+n.slice(-4):n}
+function tfFavs(){return Array.isArray(S.tfFav)?S.tfFav:[]}
+function tfRecents(){return Array.isArray(S.tfRecent)?S.tfRecent:[]}
+function recipChipHtml(num){
+  var e=cbLookup(num);if(!e)return "";
+  return '<button type="button" class="recip-chip" onclick="fillTf(\''+num+'\')">'+
+    '<span class="ava" style="background:'+esc(e.color||"#005BAC")+'">'+esc(e.avatarInitials||initialsOf(e.name))+'</span>'+
+    '<span><b>'+esc(e.name)+'</b><small>ChainlyBank • '+maskAcct(num)+'</small></span></button>';
+}
+function recipSectionHtml(label,nums){
+  var chips=nums.filter(function(n){return !S.account||n!==S.account.number}).map(recipChipHtml).filter(Boolean).join("");
+  if(!chips)return "";
+  return '<label style="margin-top:16px">'+label+'</label><div class="chip-row">'+chips+'</div>';
+}
+function destCardHtml(found,dest){
+  var fav=tfFavs().indexOf(dest)>=0;
+  return '<div class="dest-found" id="destCard"><span class="ava" style="background:'+esc(found.color||"#005BAC")+'">'+esc(found.avatarInitials||initialsOf(found.name))+'</span>'+
+    '<span><b>'+esc(found.name)+'</b><small>ChainlyBank'+(found.branch?' '+esc(found.branch)+' ('+esc(found.branchCode)+')':"")+' • '+maskAcct(dest)+'</small><br>'+
+    '<span class="dest-verified">✓ '+t("cbCustomer")+'</span> <small>• '+t("detectedName")+' • '+t("freeFee")+'</small></span>'+
+    '<button type="button" class="dest-fav" aria-label="favorite" onclick="toggleTfFav(\''+dest+'\')">'+(fav?"⭐":"☆")+'</button>'+
+    '<span class="dest-check" aria-hidden="true">✓</span></div>';
+}
 function viewTransfer(){
   if(SEND)return viewSendMoney();
   var pre=S.tfPrefill||{};
+  var preAcct=String(pre.acct||"").replace(/\D/g,"").slice(0,10);
+  var preFound=preAcct.length===10?cbLookup(preAcct):null;
+  var preSelf=!!(S.account&&preAcct===S.account.number);
+  var demoNums=CB_FRIENDS.filter(function(f){return !S.account||f.number!==S.account.number}).slice(0,3).map(function(f){return f.number});
   return '<div class="pad"><div class="back-row"><button onclick="go(\'home\')">←</button><h2>'+t("sendMoney")+'</h2></div>'+
-  '<label>'+t("destBank")+'</label><select id="tfBank" onchange="lookupDest()">'+BANKS.map(function(b){return "<option"+(b===pre.bank?" selected":"")+">"+b+"</option>"}).join("")+'</select>'+
-  '<label>'+t("destAcct")+'</label><input id="f_tfAcct" type="text" inputmode="numeric" autocomplete="off" value="'+esc(pre.acct||"")+'" placeholder="2012932626" oninput="lookupDest()">'+
-  '<div id="destLookup"></div>'+
-  field("tfName",t("destName"),pre.name||"","text","Nama penerima")+
+  '<div class="tf-only"><span class="tf-ico">🏦</span><span><b>'+t("onlyCB")+'</b><small>'+t("onlyCBSub")+'</small></span></div>'+
+  '<label>'+t("destAcct")+'</label><input id="f_tfAcct" type="text" inputmode="numeric" autocomplete="off" maxlength="12" value="'+esc(fmtAcct(preAcct))+'" placeholder="201 293 2626" oninput="lookupDest()">'+
+  '<div id="destLookup">'+(preFound&&!preSelf?destCardHtml(preFound,preAcct):
+    preSelf?'<div class="dest-notfound">⚠️ '+t("selfTransfer")+'</div>':
+    '<div class="dest-hint">🏦 '+t("acctChecking")+'</div>')+'</div>'+
+  '<label>'+t("destName")+'</label><input id="f_tfName" type="text" readonly value="'+esc(preFound&&!preSelf?preFound.name:"")+'" placeholder="'+esc(t("nameAutoPh"))+'">'+
   field("tfNote",t("note"),pre.note||"","text",t("notePh"))+
   '<label>'+t("currency")+'</label><select id="tfCcy">'+CURRENCIES.map(function(c){return '<option value="'+c.code+'"'+(c.code===(pre.ccy||"IDR")?" selected":"")+">"+c.flag+" "+c.code+" — "+esc(c.name)+"</option>"}).join("")+'</select>'+
-  '<p class="muted small" style="margin-top:10px">'+t("feeNote")+'</p>'+
+  '<p class="muted small" style="margin-top:10px">✅ '+t("feeNote")+'</p>'+
+  recipSectionHtml("⭐ "+t("favRecipients"),tfFavs())+
+  recipSectionHtml("🕘 "+t("recentRecipients"),tfRecents())+
+  recipSectionHtml("🧪 "+t("demoTry"),demoNums)+
   '<div id="tfErr"></div><div style="height:16px"></div>'+
-  '<button class="transfer-pill" id="tfNext" onclick="toSendMoney()">'+t("next")+' →</button></div>';
+  '<button class="transfer-pill" id="tfNext" '+((preFound&&!preSelf)?"":"disabled")+' onclick="toSendMoney()">'+t("next")+' →</button></div>';
+}
+function fillTf(num){
+  var el=document.getElementById("f_tfAcct");if(!el)return;
+  el.value=fmtAcct(num);TF_CHECKED="";lookupDest();
+  el.focus();
+}
+function toggleTfFav(num){
+  S.tfFav=tfFavs();
+  var i=S.tfFav.indexOf(num);
+  if(i>=0)S.tfFav.splice(i,1);else S.tfFav.unshift(num);
+  save();render();
+  var el=document.getElementById("f_tfAcct");
+  if(el){el.value=fmtAcct(num);lookupDest()}
 }
 function lookupDest(){
-  var bankEl=document.getElementById("tfBank"),acctEl=document.getElementById("f_tfAcct"),
+  var acctEl=document.getElementById("f_tfAcct"),
       nameEl=document.getElementById("f_tfName"),box=document.getElementById("destLookup"),
       nextBtn=document.getElementById("tfNext");
-  if(!bankEl||!acctEl||!box)return null;
-  var dest=acctEl.value.replace(/\D/g,"");
-  if(acctEl.value!==dest)acctEl.value=dest;
+  if(!acctEl||!box)return null;
+  var dest=acctEl.value.replace(/\D/g,"").slice(0,10);
+  var formatted=fmtAcct(dest);
+  if(acctEl.value!==formatted){
+    var atEnd=acctEl.selectionStart>=acctEl.value.length;
+    acctEl.value=formatted;
+    if(atEnd&&acctEl.setSelectionRange)try{acctEl.setSelectionRange(formatted.length,formatted.length)}catch(e){}
+  }
+  if(TF_TIMER){clearTimeout(TF_TIMER);TF_TIMER=null}
   var found=cbLookup(dest);
-  if(found&&bankEl.value!=="ChainlyBank")bankEl.value="ChainlyBank";
-  var isCB=bankEl.value==="ChainlyBank";
   if(found){
-    if(nameEl){nameEl.value=found.name;nameEl.readOnly=true}
-    var self=S.account&&dest===S.account.number;
-    box.innerHTML='<div class="dest-found"><span class="ava" style="background:'+esc(found.color||"#005BAC")+'">'+esc(found.avatarInitials||initialsOf(found.name))+'</span>'+
-      '<span><b>'+esc(found.name)+'</b><small>ChainlyBank '+esc(found.branch)+' ('+esc(found.branchCode)+') • '+dest+'</small><br>'+
-      '<span class="dest-verified">'+t("cbCustomer")+'</span> <small>• '+t("detectedName")+' • '+t("freeFee")+'</small></span></div>'+
-      (self?'<div class="dest-notfound">'+t("selfTransfer")+'</div>':"");
+    TF_CHECKED=dest;
+    if(nameEl)nameEl.value=found.name;
+    var self=!!(S.account&&dest===S.account.number);
+    box.innerHTML=self?'<div class="dest-notfound">⚠️ '+t("selfTransfer")+'</div>':destCardHtml(found,dest);
     if(nextBtn)nextBtn.disabled=self;
     return self?null:found;
   }
-  if(nameEl)nameEl.readOnly=false;
-  if(isCB&&dest.length===10){
+  if(nameEl)nameEl.value="";
+  if(nextBtn)nextBtn.disabled=true;
+  if(dest.length===10){
+    /* Belum ketemu lokal: mungkin rekening perangkat lain (profil MQTT
+       retained). Tampilkan loading, lalu error jelas bila tetap tidak ada.
+       applyRemoteProfile memanggil lookupDest() lagi saat profil tiba. */
     if(typeof requestRemoteProfile==="function")requestRemoteProfile(dest);
-    box.innerHTML='<div class="dest-hint">🔎 '+t("acctCheckingRemote")+'</div>'+
-      '<div class="dest-notfound">⚠️ '+t("acctNotFound")+'</div>';
-    if(nextBtn)nextBtn.disabled=true;
+    box.innerHTML='<div class="dest-loading"><span class="tf-spin"></span><span>'+t("checkingName")+'<br><small>'+t("acctCheckingRemote")+'</small></span></div>';
+    TF_TIMER=setTimeout(function(){
+      TF_TIMER=null;
+      var el2=document.getElementById("f_tfAcct"),box2=document.getElementById("destLookup");
+      if(!el2||!box2||el2.value.replace(/\D/g,"")!==dest)return;
+      if(cbLookup(dest)){lookupDest();return}
+      TF_CHECKED=dest;
+      box2.innerHTML='<div class="dest-notfound">⚠️ '+t("acctNotFound")+'</div>';
+      var nb=document.getElementById("tfNext");if(nb)nb.disabled=true;
+    },1400);
     return null;
   }
-  if(isCB){
-    box.innerHTML='<div class="dest-hint">🏦 '+t("acctChecking")+'</div>';
-    if(nextBtn)nextBtn.disabled=dest.length!==10;
-    return null;
-  }
-  box.innerHTML="";
-  if(nextBtn)nextBtn.disabled=false;
+  box.innerHTML='<div class="dest-hint">🏦 '+t("acctChecking")+(dest.length?' <b>('+dest.length+'/10 '+t("digitsOf")+')</b>':"")+'</div>';
   return null;
 }
 function toSendMoney(){
-  var found=lookupDest();
-  var bank=document.getElementById("tfBank").value;
-  var dest=document.getElementById("f_tfAcct").value.trim();
-  var name=found?found.name:document.getElementById("f_tfName").value.trim();
+  var dest=(document.getElementById("f_tfAcct").value||"").replace(/\D/g,"");
+  var found=cbLookup(dest);
   var err=document.getElementById("tfErr");
-  if(bank==="ChainlyBank"&&!found){
-    err.innerHTML='<div class="err">'+(S.account&&dest===S.account.number?t("selfTransfer"):t("acctNotFound"))+'</div>';return;
+  if(S.account&&dest===S.account.number){
+    err.innerHTML='<div class="err">'+t("selfTransfer")+'</div>';return;
   }
-  if(!dest||!name){err.innerHTML='<div class="err">'+t("required")+'</div>';return}
-  SEND={bank:bank,dest:dest,name:name,cbRecipient:found||null,note:document.getElementById("f_tfNote").value.trim(),amt:"",ccy:(document.getElementById("tfCcy")||{}).value||"IDR"};fetchFx(false);
+  if(!found){
+    if(dest.length===10&&typeof requestRemoteProfile==="function")requestRemoteProfile(dest);
+    err.innerHTML='<div class="err">'+t("acctNotFound")+'</div>';
+    lookupDest();return;
+  }
+  SEND={bank:"ChainlyBank",dest:dest,name:found.name,cbRecipient:found,note:document.getElementById("f_tfNote").value.trim(),amt:"",ccy:(document.getElementById("tfCcy")||{}).value||"IDR"};fetchFx(false);
   S.tfPrefill=null;save();render();
 }
 function sendKey(k){
@@ -2305,7 +2377,7 @@ function viewAbout(id){
   ]:[
     ["Bagaimana cara daftar / buka rekening?","Masuk dengan ChainlySSO (atau akun demo), lalu selesaikan verifikasi 10 langkah: data diri, alamat, NIK, foto KTP, penghasilan, tujuan rekening, cabang, Face ID, dan PIN. Nomor rekening langsung muncul setelah verifikasi berhasil."],
     ["Lupa PIN demo, bagaimana?","Karena ini demo, tidak ada email pemulihan PIN. Pakai Reset Demo di tab Profil untuk mulai ulang, atau masuk akun demo (PIN 123456). Jangan pernah pakai PIN asli di sini."],
-    ["Berapa limit transaksinya?","Limit demo mengikuti pengaturan kartu di tab Kartu (limit harian dan online). Transfer antarbank Rp6.500; sesama ChainlyBank gratis."],
+    ["Berapa limit transaksinya?","Limit demo mengikuti pengaturan kartu di tab Kartu (limit harian dan online). Transfer hanya ke sesama ChainlyBank dan gratis (biaya Rp0); nama penerima terdeteksi otomatis dari nomor rekening."],
     ["Kurs valasnya dari mana?","Kurs tengah live diambil dari API kurs publik saat kamu membuka halaman Kurs/Transfer. Kurs bank menambah spread transparan 0,5%. Saat offline, kurs terakhir tersimpan ditampilkan dan dilabeli indikatif."],
     ["Apakah data saya dikirim ke mana-mana?","Tidak. Data demo (termasuk NIK yang sudah di-mask) hanya tersimpan di local storage browser ini. Verifikasi wajah berjalan di perangkat; tidak ada gambar/video yang disimpan atau diunggah."]
   ];
@@ -2422,10 +2494,10 @@ function amtOf(id){return Math.floor(+document.getElementById("f_"+id).value||0)
 function doTransfer(){
   /* Langkah 1: validasi, lalu REVIEW. Dana belum berpindah di sini. */
   if(!SEND)return;
-  var bank=SEND.bank,dest=SEND.dest,name=SEND.name;
-  var cbRecipient=bank==="ChainlyBank"?cbLookup(dest):null;
+  var bank="ChainlyBank",dest=SEND.dest,name=SEND.name;
+  var cbRecipient=cbLookup(dest);
   var err=document.getElementById("tfErr");
-  if(bank==="ChainlyBank"&&!cbRecipient){
+  if(!cbRecipient){
     if(typeof requestRemoteProfile==="function")requestRemoteProfile(dest);
     if(err)err.innerHTML='<div class="err">'+t("acctNotFound")+'</div>';return;
   }
@@ -2443,8 +2515,9 @@ function doTransfer(){
 }
 function showTransferReview(){
   if(!SEND)return;
-  var bank=SEND.bank,dest=SEND.dest,name=SEND.name,c=fxCalc();
-  var cbRecipient=SEND.cbRecipient||(bank==="ChainlyBank"?cbLookup(dest):null);
+  var bank="ChainlyBank",dest=SEND.dest,name=SEND.name,c=fxCalc();
+  var cbRecipient=SEND.cbRecipient||cbLookup(dest);
+  if(cbRecipient)name=cbRecipient.name;
   var now=new Date();
   var amtBig=c.ccy==="IDR"?rp(c.idrNominal):fmtFx(c.ccy,c.foreign);
   var rows=
@@ -2454,7 +2527,7 @@ function showTransferReview(){
     (c.ccy!=="IDR"?svcRow(t("foreignAmt"),fmtFx(c.ccy,c.foreign))+
       svcRow(t("rateUsed"),fmtRate(c.ccy,c.bank)):"")+
     svcRow(t("nominal"),rp(c.idrNominal))+
-    svcRow(t("fee"),cbRecipient?t("freeFee"):rp(c.fee))+
+    svcRow(t("fee"),c.fee?t("freeFee")+" + "+rp(c.fee):t("freeFee"))+
     svcRow("<b>"+t("totalDebit")+"</b>","<b>"+rp(c.total)+"</b>")+
     svcRow(t("senderAccount"),esc(S.account.holder)+'<br><small class="muted">ChainlyBank • '+esc(S.account.number)+"</small>")+
     svcRow(t("balance"),rp(S.account.balance))+
@@ -2462,7 +2535,7 @@ function showTransferReview(){
     svcRow(t("note"),esc(SEND.note||"-"))+
     svcRow(t("transferDate"),now.toLocaleDateString(S.lang==="id"?"id-ID":"en-GB",{day:"numeric",month:"short",year:"numeric"})+" • "+
       now.toLocaleTimeString(S.lang==="id"?"id-ID":"en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+" WIB")+
-    (cbRecipient?"":'<tr><td colspan="2" style="color:var(--muted)">ℹ️ '+t("externalSim")+"</td></tr>");
+    "";
   document.getElementById("overlay").innerHTML=
   '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">'+
   '<div class="back-row" style="margin-bottom:6px"><button onclick="closeModal()" aria-label="'+esc(t("back"))+'">←</button><h2>🔁 '+t("reviewTransfer")+'</h2></div>'+
@@ -2481,8 +2554,9 @@ function confirmTransferReview(){
 }
 function executeTransfer(){
   if(!SEND)return;
-  var bank=SEND.bank,dest=SEND.dest,name=SEND.name;
-  var cbRecipient=bank==="ChainlyBank"?cbLookup(dest):null;
+  var bank="ChainlyBank",dest=SEND.dest,name=SEND.name;
+  var cbRecipient=cbLookup(dest);
+  if(!cbRecipient){toast(t("acctNotFound"));return}
   if(cbRecipient)name=cbRecipient.name;
   var c=fxCalc();
   if(c.total>S.account.balance){toast(t("insufficient"));showTransferReview();return}
@@ -2505,6 +2579,7 @@ function executeTransfer(){
         payerName:S.account.holder,payerAcct:S.account.number,
         note:note||"Transfer sesama ChainlyBank",at:tx.at});
   }
+  S.tfRecent=[dest].concat(tfRecents().filter(function(n){return n!==dest})).slice(0,6);save();
   SEND=null;
   var extra=fx?'<tr><td>'+t("foreignAmt")+'</td><td>'+fmtFx(c.ccy,c.foreign)+'</td></tr>'+
     '<tr><td>'+t("rateUsed")+'</td><td>'+fmtRate(c.ccy,c.bank)+'</td></tr>'+
@@ -2515,7 +2590,7 @@ function executeTransfer(){
   if(cbRecipient)extra+='<tr><td>✅ '+t("qrisFundsArrived")+'</td><td>'+esc(name)+
     '<br><small class="muted">ChainlyBank'+(cbRecipient.branch?" "+esc(cbRecipient.branch):"")+' • '+dest+'</small>'+
     '<br><small class="muted">'+t("qrisSentToDest")+'</small></td></tr>';
-  else extra+='<tr><td colspan="2" style="color:var(--muted)">ℹ️ '+t("externalSim")+'</td></tr>';
+
   receipt(tx,extra);
 }
 function doTopup(){

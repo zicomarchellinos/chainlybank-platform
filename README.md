@@ -1,6 +1,6 @@
 # ChainlyBank
 
-Indonesian digital banking demo (blue-white, myBCA-style) in the Chainly
+Indonesian digital banking demo (blue-white myBCA-style) in the Chainly
 ecosystem: register or sign in with ChainlySSO, complete a simulated KYC to
 open an account at a chosen branch, get a virtual debit card, request a
 physical card, then transfer, top up e-wallets, buy mobile credit & data packages, scan/pay
@@ -26,8 +26,11 @@ Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
 - **Account numbers** — numeric only, 10 digits:
   `branch code (3) + 6 random digits + Luhn check digit`, unique in the DB
   (collision retry). Example: branch `101` → `1012345672`.
-- **Banking** — balance/account view, transfers (Rp0 same-bank, Rp6.500
-  other banks), top-up, bill payments (listrik, BPJS, internet) and QRIS
+- **Banking** — balance/account view, transfers **only to fellow
+  ChainlyBank accounts** (fee Rp0; typing the 10-digit account number
+  auto-detects the recipient name from the directory, unregistered
+  numbers and self-transfers are blocked), top-up, bill payments
+  (listrik, BPJS, internet) and QRIS
   payments. All money is integer rupiah; every movement is recorded with
   its running balance inside a SQLite transaction. PIN required for
   money-out operations.
@@ -151,7 +154,7 @@ for validation failures. Auth uses the `chainlybank_session` HttpOnly cookie.
 | `GET /api/kyc/status` | ✓ | KYC status, masked NIK, account |
 | `GET /api/account` | ✓ + account | Balance, account number, branch, masked card |
 | `GET /api/accounts/lookup/:number` | ✓ | Auto-detect a ChainlyBank recipient by 10-digit account number → `{ name, branch }` only (no balance/PIN); 404 if not found |
-| `POST /api/transfer` | ✓ + account | `{ bank, destinationAccount, destinationName?, amount, pin, note?, clientRef? }`; a number found in the ChainlyBank directory is auto-detected as same-bank (name from directory, fee Rp0, recipient credited atomically with an incoming history entry); unknown ChainlyBank numbers are rejected 404; other banks Rp6.500 |
+| `POST /api/transfer` | ✓ + account | `{ bank, destinationAccount, destinationName?, amount, pin, note?, clientRef? }`; transfers only to fellow ChainlyBank accounts: the 10-digit number must exist in the ChainlyBank directory, recipient name is auto-detected from the directory (client-supplied name ignored), fee Rp0, recipient credited atomically with an incoming history entry; unregistered numbers (incl. other banks) are rejected 404, self-transfer 400 |
 | `POST /api/topup` | ✓ + account | `{ amount, method }` |
 | `POST /api/payments` | ✓ + account | `{ type: pulsa\|listrik\|bpjs\|internet, customerId, amount, pin }` |
 | `POST /api/ewallet/topup` | ✓ + account | `{ wallet: DANA\|OVO\|GoPay\|ShopeePay\|LinkAja, phone, amount, pin }` — fee per wallet, simulated recipient name |

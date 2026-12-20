@@ -17,7 +17,6 @@ const {
   generateCardNumber, maskCardNumber, cardExpiry, generateCvv, issueVirtualCard,
 } = require('./seed');
 
-const OTHER_BANK_FEE = 6500;
 const PAYMENT_TYPES = ['pulsa', 'listrik', 'bpjs', 'internet'];
 const CARD_DESIGNS = ['biru-klasik', 'biru-gradasi', 'hitam-premium'];
 const PHYSICAL_FLOW = ['diajukan', 'dicetak', 'dikirim', 'diterima', 'aktif'];
@@ -507,7 +506,7 @@ function createApp(dbPath) {
     const found = lookupAccount(number);
     if (!found) {
       return res.status(404).json({
-        error: 'Nomor rekening ChainlyBank tidak ditemukan.',
+        error: 'Nomor rekening tidak terdaftar di ChainlyBank.',
         code: 'ACCOUNT_NOT_FOUND',
       });
     }
@@ -516,67 +515,46 @@ function createApp(dbPath) {
 
   app.post('/api/transfer', requireAuth, requireAccount, (req, res) => {
     const b = req.body || {};
-    const bank = String(b.bank || b.bankName || '').trim();
+    // Transfer HANYA ke sesama ChainlyBank: nomor 10 digit harus terdaftar
+    // di direktori ChainlyBank; nama penerima terdeteksi otomatis dari
+    // direktori (input nama dari klien diabaikan). Bank lain ditolak.
     const destinationAccount = String(b.destinationAccount || '').replace(/[\s-]/g, '');
-    let destinationName = String(b.destinationName || '').trim();
     const amount = validAmount(b.amount);
     const note = String(b.note || '').trim().slice(0, 140);
-    // Auto-detect: a 10-digit number that exists in the ChainlyBank
-    // directory is a same-bank transfer regardless of the bank label,
-    // and the recipient name comes from the directory, not the client.
-    const directoryHit = /^\d{10}$/.test(destinationAccount)
-      ? lookupAccount(destinationAccount) : null;
-    const sameBank = /chainly/i.test(bank) || !!directoryHit;
     const fields = {};
-    if (!bank && !directoryHit) fields.bank = 'Bank tujuan wajib diisi.';
-    if (!/^\d{6,20}$/.test(destinationAccount)) {
-      fields.destinationAccount = 'Nomor rekening tujuan harus 6-20 digit angka.';
-    }
-    if (!sameBank && destinationName.length < 3) {
-      fields.destinationName = 'Nama penerima minimal 3 karakter.';
+    if (!/^\d{10}$/.test(destinationAccount)) {
+      fields.destinationAccount = 'Nomor rekening ChainlyBank harus 10 digit angka.';
     }
     if (!amount) fields.amount = 'Nominal harus bilangan bulat rupiah lebih dari 0.';
     if (Object.keys(fields).length) {
       return res.status(400).json({ error: 'Data transfer tidak valid.', fields });
     }
-    if (sameBank && !directoryHit) {
+    const directoryHit = lookupAccount(destinationAccount);
+    if (!directoryHit) {
       return res.status(404).json({
-        error: 'Nomor rekening ChainlyBank tidak ditemukan.',
+        error: 'Nomor rekening tidak terdaftar di ChainlyBank. Transfer hanya bisa ke sesama ChainlyBank.',
         code: 'ACCOUNT_NOT_FOUND',
       });
     }
-    if (sameBank && destinationAccount === req.account.account_number) {
+    if (destinationAccount === req.account.account_number) {
       return res.status(400).json({ error: 'Tidak dapat transfer ke rekening sendiri.' });
     }
     if (!checkPin(req, res)) return;
-    if (sameBank) {
-      destinationName = directoryHit.name;
-      const clientRef = /^[A-Za-z0-9_-]{6,64}$/.test(String(b.clientRef || b.idempotencyKey || ''))
-        ? String(b.clientRef || b.idempotencyKey) : null;
-      const result = transferInternal(req.account, destinationAccount, amount, note, clientRef);
-      if (!result) return insufficient(res);
-      if (result.notFound) {
-        return res.status(404).json({
-          error: 'Nomor rekening ChainlyBank tidak ditemukan.',
-          code: 'ACCOUNT_NOT_FOUND',
-        });
-      }
-      return res.status(201).json({
-        transaction: txView(result.tx), fee: 0, balance: result.balance,
-        recipient: result.recipient, credited: true, duplicate: !!result.duplicate,
-        message: `Dana masuk ke rekening ${result.recipient.name}`,
-        simulated: true,
+    const clientRef = /^[A-Za-z0-9_-]{6,64}$/.test(String(b.clientRef || b.idempotencyKey || ''))
+      ? String(b.clientRef || b.idempotencyKey) : null;
+    const result = transferInternal(req.account, destinationAccount, amount, note, clientRef);
+    if (!result) return insufficient(res);
+    if (result.notFound) {
+      return res.status(404).json({
+        error: 'Nomor rekening tidak terdaftar di ChainlyBank. Transfer hanya bisa ke sesama ChainlyBank.',
+        code: 'ACCOUNT_NOT_FOUND',
       });
     }
-    const fee = OTHER_BANK_FEE;
-    const result = applyTransaction(req.account.id, {
-      type: 'transfer', direction: 'debit', amount, fee,
-      description: `Transfer ke ${bank} ${destinationAccount}${note ? ' — ' + note : ''}`,
-      counterparty: destinationName,
-    });
-    if (!result) return insufficient(res);
-    res.status(201).json({
-      transaction: txView(result.tx), fee, balance: result.balance, simulated: true,
+    return res.status(201).json({
+      transaction: txView(result.tx), fee: 0, balance: result.balance,
+      recipient: result.recipient, credited: true, duplicate: !!result.duplicate,
+      message: `Dana masuk ke rekening ${result.recipient.name}`,
+      simulated: true,
     });
   });
 
