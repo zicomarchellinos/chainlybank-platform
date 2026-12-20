@@ -16,6 +16,9 @@ const {
   seed, reference, OPENING_BALANCE,
   generateCardNumber, maskCardNumber, cardExpiry, generateCvv, issueVirtualCard,
 } = require('./seed');
+const {
+  BILLERS, billerById, billLookupAmount, splitEqual,
+} = require('./finance');
 
 const PAYMENT_TYPES = ['pulsa', 'listrik', 'bpjs', 'internet'];
 const CARD_DESIGNS = ['biru-klasik', 'biru-gradasi', 'hitam-premium'];
@@ -904,6 +907,47 @@ function createApp(dbPath) {
       priceIdr: price.priceIdr, qty: result.qty, fee: result.fee,
       credit: result.credit, profitLoss: result.profitLoss,
       portfolio: holdingsView(req.account.id), simulated: true,
+    });
+  });
+
+
+  // ---------- finance: dashboard, bills, split ----------
+  app.get('/api/finance/billers', (req, res) => {
+    res.json({ billers: BILLERS, simulated: true });
+  });
+  app.post('/api/finance/bills/lookup', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const biller = billerById(String(b.type || ''));
+    const customerId = String(b.customerId || '').replace(/\D/g, '');
+    if (!biller || customerId.length < 6) {
+      return res.status(400).json({ error: 'Jenis tagihan tidak dikenal atau ID pelanggan minimal 6 digit.' });
+    }
+    const amount = biller.token
+      ? Math.max(20000, Math.floor(Number(b.amount) || 50000))
+      : billLookupAmount(biller.id, customerId);
+    res.json({
+      type: biller.id, name: simulatedNameFor(customerId), customerId,
+      amount, fee: biller.fee, total: amount + biller.fee, simulated: true,
+    });
+  });
+  app.post('/api/finance/split/calculate', requireAuth, requireAccount, (req, res) => {
+    const b = req.body || {};
+    const shares = splitEqual(Math.floor(Number(b.total) || 0), Math.floor(Number(b.participants) || 0));
+    if (!shares) return res.status(400).json({ error: 'Total dan jumlah peserta harus lebih dari 0.' });
+    res.json({ total: Math.floor(Number(b.total)), shares, simulated: true });
+  });
+  app.get('/api/finance/dashboard', requireAuth, requireAccount, (req, res) => {
+    const rows = db.prepare(
+      'SELECT * FROM transactions WHERE account_id = ? ORDER BY id ASC').all(req.account.id);
+    let income = 0; let spending = 0;
+    const series = rows.map((r) => {
+      const signed = r.direction === 'credit' ? r.amount : -(r.amount + r.fee);
+      if (signed > 0) income += signed; else spending += -signed;
+      return { at: r.created_at, balance: r.balance_after, amount: signed, type: r.type };
+    });
+    res.json({
+      balance: req.account.balance, income, spending, net: income - spending,
+      series: series.slice(-60), simulated: true,
     });
   });
 

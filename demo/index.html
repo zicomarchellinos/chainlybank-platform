@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChainlyBank — Bank Digital Chainly</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2224%22 fill=%22%23005BAC%22/><text x=%2250%22 y=%2272%22 font-size=%2264%22 font-weight=%22bold%22 fill=%22white%22 text-anchor=%22middle%22>C</text></svg>">
-<meta name="description" content="ChainlyBank: demo aplikasi bank digital bergaya myBCA biru dengan login ChainlySSO, KYC, Face ID, PIN transaksi, transfer, top up e-wallet (DANA/OVO/GoPay/ShopeePay/LinkAja), pulsa & paket data, QRIS scan kamera + terima QR, investasi crypto simulasi, dan mode desktop responsif dengan sidebar.">
+<meta name="description" content="ChainlyBank: demo aplikasi bank digital bergaya myBCA biru dengan login ChainlySSO, KYC, Face ID, PIN transaksi, transfer, top up e-wallet (DANA/OVO/GoPay/ShopeePay/LinkAja), pulsa & paket data, QRIS scan kamera + terima QR, investasi crypto simulasi, dashboard grafik keuangan, tabungan tujuan autodebet, bayar tagihan lengkap, split bill & minta uang, dan mode desktop responsif dengan sidebar.">
 <style>
 :root{
   --blue:#005BAC; --blue2:#003E7E; --blue3:#0A7BD6; --sky:#E8F2FC; --sky2:#D6E9FA;
@@ -483,6 +483,72 @@ body.cb-desktop .tx .val{margin-left:0}
   body.cb-desktop{overflow-x:auto}
   body.cb-desktop .phone{min-width:760px}
 }
+
+/* ===== Keuangan: Dashboard, Tabungan Tujuan, Tagihan, Split Bill ===== */
+body.cb-desktop .app-shell[data-view="dashboard"] .pad,body.cb-desktop .app-shell[data-view="goals"] .pad,
+body.cb-desktop .app-shell[data-view="pay"] .pad,body.cb-desktop .app-shell[data-view="split"] .pad{max-width:1080px}
+.fin-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
+@media(min-width:700px){.fin-kpis{grid-template-columns:repeat(4,1fr)}}
+.fin-kpi{background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:16px}
+.fin-kpi small{color:var(--muted);font-weight:700;font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;display:block}
+.fin-kpi b{font-size:1.18rem;display:block;margin-top:5px;font-variant-numeric:tabular-nums}
+.fin-kpi .sub{font-size:.78rem;color:var(--muted)}
+.fin-card{background:#fff;border-radius:20px;box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
+.fin-card h3{margin-bottom:4px}
+.fin-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.fin-head h3{margin:0}
+.fin-head .sp{flex:1}
+.seg2{display:flex;background:var(--sky);border-radius:999px;padding:3px;gap:2px}
+.seg2 button{padding:6px 14px;border-radius:999px;font-weight:700;font-size:.83rem;color:var(--blue2)}
+.seg2 button.on{background:var(--blue);color:#fff}
+.fin-chart{width:100%;height:auto;display:block}
+.fin-tip{background:var(--blue2);color:#fff;border-radius:10px;padding:8px 12px;font-size:.85rem;font-weight:600;margin-top:8px;display:none}
+.fin-grid{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:820px){.fin-grid{grid-template-columns:1fr 1fr}}
+.fin-legend{display:grid;gap:7px;margin-top:10px}
+.fin-legend div{display:flex;align-items:center;gap:9px;font-size:.9rem}
+.fin-legend i{width:13px;height:13px;border-radius:4px;flex:none}
+.fin-legend b{margin-left:auto;font-variant-numeric:tabular-nums}
+.fin-bars{display:grid;gap:12px;margin-top:8px}
+.fin-bar-row{font-size:.85rem}
+.fin-bar-row .lbl{display:flex;justify-content:space-between;color:var(--muted);margin-bottom:4px}
+.fin-track{height:12px;background:var(--sky);border-radius:99px;overflow:hidden;display:flex}
+.fin-track i{display:block;height:100%}
+.fin-prog{height:11px;background:var(--sky);border-radius:99px;overflow:hidden;margin:8px 0 6px}
+.fin-prog i{display:block;height:100%;background:linear-gradient(90deg,var(--blue3),var(--blue));border-radius:99px;transition:width .4s}
+.goal-card{background:#fff;border-radius:20px;box-shadow:var(--shadow);padding:20px;margin-bottom:14px}
+.goal-top{display:flex;gap:13px;align-items:center}
+.goal-ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:1.6rem;flex:none}
+.goal-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.goal-actions .btn{flex:1;min-width:104px}
+.bill-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+@media(max-width:430px){.bill-grid{grid-template-columns:repeat(3,1fr)}}
+.bill-tile{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px 6px;font-weight:700;font-size:.78rem;color:var(--blue2);text-align:center}
+.bill-tile span{display:block;font-size:1.5rem;margin-bottom:6px}
+.bill-tile.on{border-color:var(--blue);background:var(--sky);box-shadow:0 0 0 3px rgba(0,91,172,.14)}
+.found-box{background:#E7F8F0;border:1px solid #B9E9D2;border-radius:14px;padding:14px 16px;margin-top:14px}
+.token-big{font-size:1.35rem;font-weight:900;letter-spacing:.12em;color:var(--blue2);text-align:center;font-variant-numeric:tabular-nums;margin:10px 0;word-break:break-all}
+.row-item{display:flex;gap:12px;align-items:center;padding:13px 2px;border-bottom:1px solid var(--line)}
+.row-item:last-child{border-bottom:0}
+.row-item .ic{width:44px;height:44px;border-radius:14px;background:var(--sky);display:grid;place-items:center;font-size:1.25rem;flex:none}
+.row-item b{display:block;font-size:.94rem}
+.row-item small{color:var(--muted)}
+.row-item .end{margin-left:auto;text-align:right;flex:none}
+.badge{display:inline-block;font-size:.7rem;font-weight:800;border-radius:999px;padding:3px 9px;background:var(--sky);color:var(--blue2)}
+.badge.ok{background:#E7F8F0;color:#06714C}.badge.warn{background:#FFF3D6;color:#8A5A00}.badge.bad{background:#FDECEC;color:#9B2C2C}
+.part-row{display:flex;gap:11px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.part-row:last-child{border-bottom:0}
+.part-row input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:var(--blue)}
+.part-row input[type=number]{width:128px;flex:none;margin-left:auto}
+.switch{position:relative;width:50px;height:29px;flex:none}
+.switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer;z-index:2}
+.switch i{position:absolute;inset:0;background:#C7D8EA;border-radius:99px;transition:.2s}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:23px;height:23px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.switch input:checked+i{background:var(--blue)}
+.switch input:checked+i::after{transform:translateX(21px)}
+.insight{display:flex;gap:11px;background:var(--sky);border-radius:14px;padding:13px 15px;margin-top:10px;font-size:.92rem;line-height:1.5}
+.insight span{font-size:1.25rem;flex:none}
+.qr-mini{width:168px;height:168px;margin:10px auto;background:#fff;border:1.5px solid var(--line);border-radius:16px;display:grid;place-items:center}
 </style>
 </head>
 <body>
@@ -1789,8 +1855,10 @@ function moreMenu(){
   '<h2 style="margin-bottom:16px">'+t("moreMenu")+'</h2>'+
   [["transfer","🔁","transfer"],["ewallet","👛","ewallet"],["pulsa","📱","pulsaData"],["qris","▦","qris"],
    ["crypto","₿","crypto"],["topup","➕","topup"],["pay","🧾","pay"],["kurs","💱","kurs"],
-   ["history","🧾","history"],["card","💳","card"],["about","ℹ️","about"]].map(function(m){
-    return '<button class="btn ghost block" style="margin-bottom:10px;justify-content:flex-start" onclick="closeModal();go(\''+m[0]+'\')">'+m[1]+" "+t(m[2])+'</button>';
+   ["history","🧾","history"],["card","💳","card"],["about","ℹ️","about"]].concat(
+   [["dashboard","📈",null],["goals","🎯",null],["split","🧾",null]]).map(function(m){
+    var lbl=m[2]?t(m[2]):LT(m[0]==="dashboard"?"Dashboard Keuangan":m[0]==="goals"?"Tabungan Tujuan":"Split Bill & Minta Uang",m[0]==="dashboard"?"Finance Dashboard":m[0]==="goals"?"Goal Savings":"Split Bill & Request");
+    return '<button class="btn ghost block" style="margin-bottom:10px;justify-content:flex-start" onclick="closeModal();go(\''+m[0]+'\')">'+m[1]+" "+lbl+'</button>';
   }).join("")+
   '<button class="btn block" onclick="closeModal()">'+t("done")+'</button></div></div>';
 }
@@ -1819,7 +1887,8 @@ function viewHome(id){
   '<div class="section svc-sec"><div class="section-head"><h3>'+t("services")+'</h3><button onclick="moreMenu()">'+t("viewAll")+'</button></div>'+
     '<div class="svc-tiles">'+
     [["transfer","🔁",t("transfer")],["ewallet","👛","E-Wallet"],["pulsa","📱",t("pulsaData")],["qris","▦","QRIS"],
-     ["crypto","₿",t("cryptoShort")],["topup","➕",t("topup")],["pay","🧾",t("pay")],["history","🧾",t("history")]].map(function(x){
+     ["crypto","₿",t("cryptoShort")],["topup","➕",t("topup")],["pay","🧾",t("pay")],["history","🧾",t("history")],
+     ["dashboard","📈",LT("Dashboard","Dashboard")],["goals","🎯",LT("Tabungan","Goals")],["pay","🧾",LT("Tagihan","Bills")],["split","🧾",LT("Split Bill","Split Bill")]].map(function(x){
       return '<button class="svc-tile" onclick="go(\''+x[0]+'\')"><span class="ic">'+x[1]+'</span>'+x[2]+'</button>';
     }).join("")+'</div></div>'+
   '<div class="section"><div class="section-head"><h3>'+t("quickSend")+'</h3><button onclick="go(\'transfer\')">'+t("viewAll")+'</button></div>'+
@@ -3618,7 +3687,9 @@ function deskNavHtml(tab,id){
   var items=[["home","🏠",t("home")],["transfer","🔁",t("transfer")],["ewallet","👛","E-Wallet"],
     ["pulsa","📱",t("pulsaData")],["qris","▦","QRIS"],["crypto","₿",t("crypto")],
     ["topup","➕",t("topup")],["pay","🧾",t("pay")],["history","🧾",t("history")],
-    ["kurs","💱",t("kurs")],["card","💳",t("card")],["profile","👤",t("profile")],["about","ℹ️",t("about")]];
+    ["kurs","💱",t("kurs")],["card","💳",t("card")],["profile","👤",t("profile")],["about","ℹ️",t("about")],
+    ["dashboard","📈",LT("Dashboard","Dashboard")],["goals","🎯",LT("Tabungan Tujuan","Goal Savings")],
+    ["pay","🧾",LT("Tagihan","Bills")],["split","🧾",LT("Split Bill","Split Bill")]];
   var a=S.account;
   return '<aside class="desk-nav" aria-label="ChainlyBank">'+
     '<div class="desk-brand"><span class="logo-mark">C</span><span><b>ChainlyBank</b><small>Bank Digital Chainly</small></span></div>'+
@@ -3647,6 +3718,759 @@ document.addEventListener("keydown",function(e){
     if(first)first.click();
   }
 });
+
+/* ===== Keuangan: Dashboard grafik, Tabungan tujuan, Tagihan, Split bill =====
+   Semua simulasi demo, data di localStorage browser ini. */
+function LT(id,en){return S.lang==="en"?en:id}
+function finUid(p){return p+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36)}
+function finDate(iso){var d=new Date(iso);return d.toLocaleDateString(S.lang==="en"?"en-GB":"id-ID",{day:"numeric",month:"short",year:"numeric"})}
+function addNotif(icon,title,body){
+  if(!S.account)return;
+  var all=cbNotifications();all[S.account.number]=all[S.account.number]||[];
+  all[S.account.number].unshift({id:finUid("N"),at:new Date().toISOString(),read:false,icon:icon,title:title,body:body});
+  lsSet("chainlybank_notifications",all);
+}
+function notifyPerson(number,icon,title,body){
+  var all=cbNotifications();all[number]=all[number]||[];
+  all[number].unshift({id:finUid("N"),at:new Date().toISOString(),read:false,icon:icon,title:title,body:body});
+  lsSet("chainlybank_notifications",all);
+}
+function finSeedHistory(){
+  /* Riwayat contoh 30 hari supaya grafik hidup; dilabeli di Dashboard. */
+  var now=Date.now(),day=864e5,out=[];
+  var spends=[["🍜","Makan siang warteg","Makanan",28000],["☕","Kopi susu","Makanan",22000],
+    ["🛵","Ojek online","Transportasi",34000],["⛽","Bensin","Transportasi",50000],
+    ["🛒","Belanja bulanan","Belanja",285000],["🎬","Nonton bioskop","Hiburan",75000],
+    ["💊","Apotek","Kesehatan",64000],["📱","Pulsa","Tagihan",50000],
+    ["🍔","Burger & kentang","Makanan",58000],["👕","Kaos baru","Belanja",129000],
+    ["🚆","KRL Commuter","Transportasi",10000],["🍕","Pizza bareng teman","Makanan",96000]];
+  for(var d=29;d>=3;d--){
+    var n=1+(d%3===0?1:0);
+    for(var k=0;k<n;k++){
+      var s=spends[(d*2+k*5)%spends.length];
+      var amt=s[3]+((d*37+k*11)%9)*1000;
+      out.push({id:"SEED"+d+"-"+k,ref:"SEED"+d+"-"+k,at:new Date(now-d*day-(k*5+3)*36e5).toISOString(),
+        icon:s[0],title:s[1],type:"out",kind:"payment",category:s[2],amount:-amt,nominal:amt,fee:0,
+        status:"success",seed:true,senderName:S.account.holder,senderBank:"ChainlyBank",senderAcct:S.account.number,
+        recipientName:s[1],recipientBank:"Merchant",recipientAcct:"-",channel:"ChainlyBank Mobile",note:"Data contoh"});
+    }
+    if(d%7===0)out.push({id:"SEEDIN"+d,ref:"SEEDIN"+d,at:new Date(now-d*day).toISOString(),icon:"💸",
+      title:"Transfer masuk dari Budi Santoso",type:"in",kind:"transfer",category:"Transfer",amount:150000,
+      nominal:150000,fee:0,status:"success",seed:true,senderName:"Budi Santoso",senderBank:"ChainlyBank",
+      senderAcct:"2012932626",recipientName:S.account.holder,recipientBank:"ChainlyBank",
+      recipientAcct:S.account.number,channel:"ChainlyBank Mobile",note:"Data contoh"});
+  }
+  out.sort(function(a,b){return new Date(b.at)-new Date(a.at)});
+  S.txs=S.txs.concat(out);
+}
+function fin(){
+  if(!S.fin)S.fin={};
+  var f=S.fin;
+  if(!f.seeded){
+    f.seeded=true;f.budget=f.budget||3000000;f.range=f.range||30;f.metric=f.metric||"saldo";
+    f.goals=f.goals||[
+      {id:finUid("G"),name:"Liburan Bali",icon:"🏖️",color:"#E8F2FC",target:5000000,balance:1200000,
+       deadline:new Date(Date.now()+90*864e5).toISOString().slice(0,10),
+       auto:{on:true,freq:"mingguan",amount:100000,next:new Date(Date.now()+4*864e5).toISOString().slice(0,10)},
+       history:[{at:new Date(Date.now()-14*864e5).toISOString(),amount:500000,note:"Setoran awal (contoh)"},
+                {at:new Date(Date.now()-7*864e5).toISOString(),amount:700000,note:"Autodebet mingguan (contoh)"}]},
+      {id:finUid("G"),name:"Dana Darurat",icon:"🛟",color:"#E7F8F0",target:10000000,balance:2000000,
+       deadline:new Date(Date.now()+240*864e5).toISOString().slice(0,10),
+       auto:{on:false,freq:"bulanan",amount:250000,next:new Date(Date.now()+20*864e5).toISOString().slice(0,10)},
+       history:[{at:new Date(Date.now()-20*864e5).toISOString(),amount:2000000,note:"Setoran awal (contoh)"}]}
+    ];
+    f.bills=f.bills||{schedules:[
+      {id:finUid("B"),type:"internet",cust:"1122334455",name:"Budi Santoso",dueDay:15,autodebet:true},
+      {id:finUid("B"),type:"bpjs",cust:"0001234567890",name:"Sari Wulandari",dueDay:10,autodebet:false}
+    ],history:[]};
+    f.splits=f.splits||[
+      {id:finUid("SP"),title:"Makan malam tim",total:240000,at:new Date(Date.now()-2*864e5).toISOString(),
+       parts:[{number:"2012932626",name:"Budi Santoso",amount:80000,paid:true},
+              {number:"3014567899",name:"Citra Lestari",amount:80000,paid:false},
+              {number:"8017890123",name:"Eka Putri",amount:80000,paid:false}]}
+    ];
+    f.requests=f.requests||[
+      {id:finUid("RQ"),dir:"in",fromNumber:"2012932626",fromName:"Budi Santoso",amount:75000,
+       note:"Patungan kado ulang tahun",at:new Date(Date.now()-36e5*5).toISOString(),status:"pending"}
+    ];
+    if(S.account&&S.txs.length<10)finSeedHistory();
+    save();
+  }
+  f.goals=f.goals||[];f.splits=f.splits||[];f.requests=f.requests||[];
+  f.bills=f.bills||{schedules:[],history:[]};
+  return f;
+}
+function catOf(x){
+  if(x.category)return x.category;
+  var ti=(x.title||"").toLowerCase(),k=txKind(x);
+  if(/tabungan|tujuan/.test(ti)||k==="tabungan")return "Tabungan";
+  if(/listrik|pdam|bpjs|internet|pajak|kartu kredit|pendidikan|pulsa|paket data/.test(ti))return "Tagihan";
+  if(/e-wallet|dana|ovo|gopay|shopeepay|linkaja/.test(ti))return "E-Wallet";
+  if(/qris|warung|toko|kedai|kopi|makan/.test(ti))return "Makanan & QRIS";
+  if(k==="transfer")return "Transfer";
+  if(k==="crypto")return "Crypto";
+  if(x.amount>0)return "Pemasukan";
+  return "Lainnya";
+}
+var CAT_COLORS={"Makanan":"#0A7BD6","Makanan & QRIS":"#0A7BD6","Transportasi":"#35B6FF","Belanja":"#14337A",
+  "Tagihan":"#B7791F","Transfer":"#0E9F6E","E-Wallet":"#7B61C9","Hiburan":"#E05B8A","Kesehatan":"#0B7A8F",
+  "Tabungan":"#005BAC","Crypto":"#F7931A","Lainnya":"#8AA5BF","Pemasukan":"#0E9F6E"};
+function finTxs(){return S.txs.filter(function(x){return !x.status||x.status==="success"})}
+function monthKey(d){return d.getFullYear()+"-"+d.getMonth()}
+
+/* ---------- 1. Dashboard grafik keuangan ---------- */
+function lineChartSvg(points,labels,color){
+  var w=640,h=230,padL=8,padR=8,padT=16,padB=30;
+  var min=Math.min.apply(null,points),max=Math.max.apply(null,points);
+  if(min===max){min-=1000;max+=1000}
+  var span=max-min;min-=span*.12;max+=span*.12;
+  function X(i){return padL+(w-padL-padR)*(points.length<2?0:i/(points.length-1))}
+  function Y(v){return padT+(h-padT-padB)*(1-(v-min)/(max-min))}
+  var line=points.map(function(v,i){return (i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)}).join(" ");
+  var area=line+" L"+X(points.length-1).toFixed(1)+" "+(h-padB)+" L"+X(0).toFixed(1)+" "+(h-padB)+" Z";
+  var grid=[0,.25,.5,.75,1].map(function(p){
+    var y=padT+(h-padT-padB)*p;
+    return '<line x1="'+padL+'" x2="'+(w-padR)+'" y1="'+y+'" y2="'+y+'" stroke="#D9E6F3" stroke-dasharray="3 5"/>';
+  }).join("");
+  var dots=points.map(function(v,i){
+    return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="'+(points.length>14?3:4.5)+'" fill="#fff" stroke="'+color+'" stroke-width="2.5" style="cursor:pointer" onclick="finTip(\''+labels[i]+'\','+Math.round(v)+')"><title>'+labels[i]+": "+rp(v)+'</title></circle>';
+  }).join("");
+  var step=Math.ceil(labels.length/6);
+  var xl=labels.map(function(l,i){
+    if(i%step&&i!==labels.length-1)return "";
+    var anchor=i===0?"start":(i===labels.length-1?"end":"middle");
+    return '<text x="'+X(i).toFixed(1)+'" y="'+(h-8)+'" font-size="12" fill="#5B718C" text-anchor="'+anchor+'">'+l+'</text>';
+  }).join("");
+  return '<svg class="fin-chart" viewBox="0 0 '+w+" "+h+'" role="img" aria-label="Grafik garis">'+
+    '<defs><linearGradient id="finGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+color+'" stop-opacity=".32"/>'+
+    '<stop offset="1" stop-color="'+color+'" stop-opacity=".02"/></linearGradient></defs>'+grid+
+    '<path d="'+area+'" fill="url(#finGrad)"/><path d="'+line+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'+dots+xl+'</svg>';
+}
+function finTip(label,val){
+  var el=document.getElementById("finTip");if(!el)return;
+  el.style.display="block";el.textContent=label+" • "+rp(val);
+}
+function donutSvg(parts){
+  var total=parts.reduce(function(a,p){return a+p.value},0)||1,r=70,c=2*Math.PI*r,off=0;
+  var segs=parts.map(function(p){
+    var frac=p.value/total,len=frac*c;
+    var s='<circle cx="90" cy="90" r="'+r+'" fill="none" stroke="'+p.color+'" stroke-width="26" stroke-dasharray="'+Math.max(len-2,0)+" "+(c-len+2)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 90 90)"><title>'+esc(p.label)+": "+rp(p.value)+'</title></circle>';
+    off+=len;return s;
+  }).join("");
+  return '<svg viewBox="0 0 180 180" style="width:180px;height:180px;display:block;margin:0 auto">'+segs+
+    '<text x="90" y="86" text-anchor="middle" font-size="13" fill="#5B718C">'+LT("Total keluar","Total out")+'</text>'+
+    '<text x="90" y="108" text-anchor="middle" font-size="16" font-weight="800" fill="#10233B">'+rp(total)+'</text></svg>';
+}
+function viewDashboard(){
+  var f=fin(),txs=finTxs(),now=new Date(),mk=monthKey(now);
+  var inM=0,outM=0;
+  txs.forEach(function(x){var d=new Date(x.at);if(monthKey(d)!==mk)return;
+    if(x.amount>0)inM+=x.amount;else outM+=-x.amount;});
+  var savings=f.goals.reduce(function(a,g){return a+g.balance},0);
+  var days=f.range||30,labels=[],saldo=[],arus=[];
+  for(var i=days-1;i>=0;i--){
+    var d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);
+    var end=new Date(d.getTime()+864e5);
+    var after=0,net=0;
+    txs.forEach(function(x){var t=new Date(x.at);
+      if(t>=end)after+=x.amount;
+      if(t>=new Date(end.getTime()-days*864e5)&&t<end)net+=x.amount;});
+    labels.push(d.toLocaleDateString(S.lang==="en"?"en-GB":"id-ID",{day:"numeric",month:"short"}));
+    saldo.push(S.account.balance-after);arus.push(net);
+  }
+  var metric=f.metric||"saldo";
+  var cats={};
+  txs.forEach(function(x){if(x.amount<0&&monthKey(new Date(x.at))===mk){
+    var c=catOf(x);cats[c]=(cats[c]||0)-x.amount;}});
+  var parts=Object.keys(cats).map(function(c){return{label:c,value:cats[c],color:CAT_COLORS[c]||"#8AA5BF"}})
+    .sort(function(a,b){return b.value-a.value});
+  var weeks=[];
+  for(var w=3;w>=0;w--){
+    var wEnd=new Date(now.getTime()-w*7*864e5),wStart=new Date(wEnd.getTime()-7*864e5);
+    var wi=0,wo=0;
+    txs.forEach(function(x){var t=new Date(x.at);if(t>=wStart&&t<wEnd){if(x.amount>0)wi+=x.amount;else wo+=-x.amount}});
+    weeks.push({label:LT("Minggu","Week")+" "+(4-w),inn:wi,out:wo});
+  }
+  var wMax=Math.max.apply(null,weeks.map(function(x){return Math.max(x.inn,x.out)}).concat([1]));
+  var top=txs.filter(function(x){return x.amount<0}).slice()
+    .sort(function(a,b){return a.amount-b.amount}).slice(0,5);
+  var budget=f.budget||3000000,bPct=Math.min(100,Math.round(outM/budget*100));
+  var tips=[];
+  if(outM>inM&&inM>0)tips.push("⚠️ "+LT("Pengeluaran bulan ini lebih besar dari pemasukan. Coba kurangi kategori terbesar: ","Spending exceeds income this month. Trim the biggest category: ")+(parts[0]?parts[0].label:"-")+".");
+  else tips.push("✅ "+LT("Arus kas bulan ini sehat, pemasukan masih di atas pengeluaran.","Cash flow is healthy this month, income is above spending."));
+  if(parts[0])tips.push("🧭 "+LT("Kategori pengeluaran terbesar: ","Biggest spending category: ")+parts[0].label+" ("+rp(parts[0].value)+"). "+LT("Atur target di bawah ini biar terkendali.","Set a budget target below to keep it in check."));
+  tips.push("🎯 "+LT("Kamu sudah menabung ","You have saved ")+rp(savings)+LT(" di "+f.goals.length+" tabungan tujuan. Autodebet bikin konsisten tanpa mikir."," across "+f.goals.length+" goal pockets. Autodebet keeps it consistent."));
+  return '<div class="pad"><div class="back-row"><button onclick="go(\'home\')">←</button><h2>📈 '+LT("Dashboard Keuangan","Finance Dashboard")+'</h2></div>'+
+  '<div class="fin-kpis">'+
+    '<div class="fin-kpi"><small>'+LT("Saldo","Balance")+'</small><b>'+rp(S.account.balance)+'</b><span class="sub">'+LT("rekening utama","main account")+'</span></div>'+
+    '<div class="fin-kpi"><small>'+LT("Masuk bulan ini","In this month")+'</small><b class="pos">+'+rp(inM)+'</b><span class="sub">'+LT("semua pemasukan","all income")+'</span></div>'+
+    '<div class="fin-kpi"><small>'+LT("Keluar bulan ini","Out this month")+'</small><b>−'+rp(outM)+'</b><span class="sub">'+LT("semua pengeluaran","all spending")+'</span></div>'+
+    '<div class="fin-kpi"><small>'+LT("Tabungan tujuan","Goal savings")+'</small><b>'+rp(savings)+'</b><span class="sub">'+f.goals.length+" "+LT("kantong","pockets")+'</span></div>'+
+  '</div>'+
+  '<div class="fin-card"><div class="fin-head"><h3>'+(metric==="saldo"?LT("Grafik Saldo","Balance Chart"):LT("Grafik Arus Kas","Cash Flow Chart"))+'</h3><span class="sp"></span>'+
+    '<div class="seg2"><button class="'+(metric==="saldo"?"on":"")+'" onclick="finSetMetric(\'saldo\')">'+LT("Saldo","Balance")+'</button>'+
+    '<button class="'+(metric==="arus"?"on":"")+'" onclick="finSetMetric(\'arus\')">'+LT("Arus kas","Cash flow")+'</button></div>'+
+    '<div class="seg2"><button class="'+(days===7?"on":"")+'" onclick="finSetRange(7)">7 '+LT("hari","days")+'</button>'+
+    '<button class="'+(days===30?"on":"")+'" onclick="finSetRange(30)">30 '+LT("hari","days")+'</button></div></div>'+
+    lineChartSvg(metric==="saldo"?saldo:arus,labels,metric==="saldo"?"#005BAC":"#0E9F6E")+
+    '<div class="fin-tip" id="finTip"></div>'+
+    '<p class="muted small" style="margin-top:8px">'+LT("Ketuk titik untuk lihat nilai. Termasuk data contoh demo.","Tap a point for its value. Includes demo sample data.")+'</p></div>'+
+  '<div class="fin-grid">'+
+    '<div class="fin-card"><h3>🍩 '+LT("Pengeluaran per Kategori","Spending by Category")+'</h3>'+
+      (parts.length?donutSvg(parts)+'<div class="fin-legend">'+parts.map(function(p){
+        return '<div><i style="background:'+p.color+'"></i>'+esc(p.label)+'<b>'+rp(p.value)+'</b></div>'}).join("")+'</div>'
+        :'<p class="muted" style="margin-top:10px">'+LT("Belum ada pengeluaran bulan ini.","No spending this month yet.")+'</p>')+'</div>'+
+    '<div class="fin-card"><h3>📊 '+LT("Masuk vs Keluar per Minggu","In vs Out per Week")+'</h3><div class="fin-bars">'+
+      weeks.map(function(x){
+        return '<div class="fin-bar-row"><div class="lbl"><span>'+x.label+'</span><span class="pos">+'+rp(x.inn)+'</span><span>−'+rp(x.out)+'</span></div>'+
+        '<div class="fin-track"><i style="width:'+(x.inn/wMax*100)+'%;background:#0E9F6E"></i></div>'+
+        '<div class="fin-track" style="margin-top:4px"><i style="width:'+(x.out/wMax*100)+'%;background:#005BAC"></i></div></div>';
+      }).join("")+'</div>'+
+      '<h3 style="margin-top:20px">🎯 '+LT("Target Anggaran Bulan Ini","Monthly Budget Target")+'</h3>'+
+      '<div class="fin-prog"><i style="width:'+bPct+'%;background:'+(bPct>=90?"#D64545":bPct>=70?"#B7791F":"linear-gradient(90deg,#0A7BD6,#005BAC)")+'"></i></div>'+
+      '<p class="small muted">'+rp(outM)+" / "+rp(budget)+" ("+bPct+"%)</p>"+
+      '<label>'+LT("Ubah target (Rp)","Change target (Rp)")+'</label>'+
+      '<div style="display:flex;gap:9px"><input id="finBudget" type="number" inputmode="numeric" value="'+budget+'">'+
+      '<button class="btn small" onclick="finSaveBudget()">'+LT("Simpan","Save")+'</button></div></div>'+
+  '</div>'+
+  '<div class="fin-card"><h3>💡 '+LT("Insight Keuangan","Money Insights")+'</h3>'+
+    tips.map(function(x){return '<div class="insight"><span>'+x.slice(0,2)+'</span><div>'+esc(x.slice(2))+'</div></div>'}).join("")+'</div>'+
+  '<div class="fin-card"><div class="fin-head"><h3>🔥 '+LT("Pengeluaran Terbesar","Top Spending")+'</h3><span class="sp"></span>'+
+    '<button class="btn small ghost" onclick="go(\'history\')">'+LT("Lihat mutasi","View history")+'</button></div>'+
+    (top.length?top.map(txHtml).join(""):'<p class="muted">'+LT("Belum ada pengeluaran.","No spending yet.")+'</p>')+'</div></div>';
+}
+function finSetRange(d){fin().range=d;save();render()}
+function finSetMetric(m){fin().metric=m;save();render()}
+function finSaveBudget(){
+  var v=Math.floor(+document.getElementById("finBudget").value||0);
+  if(v<100000){toast(LT("Target minimal Rp100.000","Minimum target Rp100,000"));return}
+  fin().budget=v;save();render();toast("✓ "+LT("Target anggaran disimpan","Budget target saved"));
+}
+
+/* ---------- 2. Tabungan tujuan & autodebet ---------- */
+function goalPct(g){return g.target>0?Math.min(100,Math.round(g.balance/g.target*100)):0}
+function nextAutoDate(freq,from){
+  var d=from?new Date(from):new Date();
+  if(freq==="harian")d.setDate(d.getDate()+1);
+  else if(freq==="mingguan")d.setDate(d.getDate()+7);
+  else d.setMonth(d.getMonth()+1);
+  return d.toISOString().slice(0,10);
+}
+function runDueAutodebets(){
+  var f=fin(),today=new Date().toISOString().slice(0,10),changed=false;
+  f.goals.forEach(function(g){
+    if(g.auto&&g.auto.on&&g.auto.next<=today&&g.balance<g.target){
+      var amt=Math.min(g.auto.amount,g.target-g.balance);
+      if(amt>0&&S.account.balance>=amt){
+        pushTx("🎯",LT("Autodebet tabungan ","Goal autodebet ")+g.name,-amt,
+          {kind:"tabungan",category:"Tabungan",nominal:amt,recipientName:g.name,recipientBank:"ChainlyBank Tabungan",
+           recipientAcct:S.account.number,note:"Autodebet "+g.auto.freq});
+        g.balance+=amt;g.history.unshift({at:new Date().toISOString(),amount:amt,note:"Autodebet "+g.auto.freq});
+        addNotif("🎯",LT("Autodebet tabungan jalan","Goal autodebet ran"),g.name+" +"+rp(amt));
+        changed=true;
+      }
+      g.auto.next=nextAutoDate(g.auto.freq,today);changed=true;
+    }
+  });
+  if(changed)save();
+}
+function viewGoals(){
+  runDueAutodebets();
+  var f=fin(),total=f.goals.reduce(function(a,g){return a+g.balance},0);
+  return '<div class="pad"><div class="back-row"><button onclick="go(\'home\')">←</button><h2>🎯 '+LT("Tabungan Tujuan","Goal Savings")+'</h2></div>'+
+  '<div class="fin-kpis" style="grid-template-columns:repeat(2,1fr)">'+
+    '<div class="fin-kpi"><small>'+LT("Total tabungan","Total saved")+'</small><b>'+rp(total)+'</b><span class="sub">'+f.goals.length+" "+LT("kantong tujuan","goal pockets")+'</span></div>'+
+    '<div class="fin-kpi"><small>'+LT("Saldo utama","Main balance")+'</small><b>'+rp(S.account.balance)+'</b><span class="sub">'+LT("siap ditabung","ready to save")+'</span></div></div>'+
+  '<button class="btn block" style="margin-bottom:16px" onclick="goalForm()">＋ '+LT("Buat Tabungan Tujuan","Create Goal Pocket")+'</button>'+
+  (f.goals.length?f.goals.map(function(g){
+    var pct=goalPct(g),sisa=Math.max(g.target-g.balance,0);
+    var bunga=Math.round(g.balance*0.035/12);
+    return '<div class="goal-card"><div class="goal-top"><span class="goal-ic" style="background:'+g.color+'">'+g.icon+'</span>'+
+      '<div style="flex:1;min-width:0"><b style="font-size:1.05rem">'+esc(g.name)+'</b>'+
+      '<div class="muted small">'+LT("Target","Target")+" "+rp(g.target)+(g.deadline?" • "+LT("s/d","by")+" "+finDate(g.deadline):"")+'</div></div>'+
+      '<b style="color:var(--blue);font-size:1.15rem">'+pct+'%</b></div>'+
+      '<div class="fin-prog"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="row" style="display:flex;justify-content:space-between"><span><b>'+rp(g.balance)+'</b></span>'+
+      '<span class="muted small">'+LT("sisa","left")+" "+rp(sisa)+'</span></div>'+
+      '<p class="muted small" style="margin-top:7px">💹 '+LT("Bunga simulasi 3,5%/tahun ≈ ","Simulated interest 3.5%/yr ≈ ")+rp(bunga)+LT("/bulan dari saldo saat ini","/month at current balance")+'</p>'+
+      (g.auto&&g.auto.on?'<p class="small" style="margin-top:5px">🔁 Autodebet '+g.auto.freq+" "+rp(g.auto.amount)+" • "+LT("berikutnya","next")+" "+finDate(g.auto.next)+'</p>':'')+
+      '<div class="goal-actions">'+
+        '<button class="btn small" onclick="goalMove(\''+g.id+'\',\'in\')">＋ '+LT("Isi","Deposit")+'</button>'+
+        '<button class="btn small ghost" onclick="goalMove(\''+g.id+'\',\'out\')">'+LT("Tarik","Withdraw")+'</button>'+
+        '<button class="btn small ghost" onclick="goalAutoForm(\''+g.id+'\')">🔁 Autodebet</button>'+
+        '<button class="btn small ghost" onclick="goalDetail(\''+g.id+'\')">'+LT("Detail","Details")+'</button>'+
+      '</div></div>';
+  }).join(""):'<div class="fin-card"><p class="muted">'+LT("Belum ada tabungan tujuan. Buat kantong pertama untuk liburan, gadget, atau dana darurat.","No goal pockets yet. Create your first for a trip, gadget, or emergency fund.")+'</p></div>')+
+  '</div>';
+}
+function goalById(id){return fin().goals.filter(function(g){return g.id===id})[0]}
+function goalForm(){
+  var icons=["🏖️","🎓","💻","🏠","🚗","🛟","💍","📱"];
+  document.getElementById("overlay").innerHTML='<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">'+
+  '<h2>🎯 '+LT("Tabungan Tujuan Baru","New Goal Pocket")+'</h2>'+
+  '<label>'+LT("Nama tujuan","Goal name")+'</label><input id="gName" placeholder="'+LT("cth. Liburan Bali","e.g. Bali Trip")+'">'+
+  '<label>'+LT("Target (Rp)","Target (Rp)")+'</label><input id="gTarget" type="number" inputmode="numeric" placeholder="5000000">'+
+  '<label>Deadline</label><input id="gDeadline" type="date">'+
+  '<label>'+LT("Ikon","Icon")+'</label><div style="display:flex;gap:8px;flex-wrap:wrap" id="gIcons">'+
+    icons.map(function(ic,i){return '<button class="btn small '+(i===0?"":"ghost")+'" data-ic="'+ic+'" onclick="goalPickIcon(this)">'+ic+'</button>'}).join("")+'</div>'+
+  '<label>'+LT("Setoran awal (Rp, opsional)","Initial deposit (Rp, optional)")+'</label><input id="gInit" type="number" inputmode="numeric" placeholder="0">'+
+  '<div id="gErr"></div><div style="height:16px"></div>'+
+  '<button class="btn block" onclick="goalCreate()">'+LT("Buat Tabungan","Create Pocket")+'</button>'+
+  '<div style="height:10px"></div><button class="btn ghost block" onclick="closeModal()">'+LT("Batal","Cancel")+'</button></div></div>';
+}
+function goalPickIcon(btn){
+  document.querySelectorAll("#gIcons button").forEach(function(b){b.className="btn small ghost"});
+  btn.className="btn small";
+}
+function goalCreate(){
+  var name=document.getElementById("gName").value.trim();
+  var target=Math.floor(+document.getElementById("gTarget").value||0);
+  var init=Math.floor(+document.getElementById("gInit").value||0);
+  var iconBtn=document.querySelector("#gIcons .btn:not(.ghost)");
+  var err=document.getElementById("gErr");
+  if(!name||target<10000){err.innerHTML='<div class="err">'+LT("Isi nama dan target minimal Rp10.000.","Enter a name and a target of at least Rp10,000.")+'</div>';return}
+  if(init>S.account.balance){err.innerHTML='<div class="err">'+t("insufficient")+'</div>';return}
+  var g={id:finUid("G"),name:name,icon:iconBtn?iconBtn.dataset.ic:"🎯",color:"#E8F2FC",target:target,
+    balance:0,deadline:document.getElementById("gDeadline").value||"",
+    auto:{on:false,freq:"mingguan",amount:100000,next:nextAutoDate("mingguan")},history:[]};
+  fin().goals.unshift(g);
+  if(init>0){
+    askPin(function(){
+      pushTx("🎯",LT("Setoran awal tabungan ","Initial goal deposit ")+name,-init,
+        {kind:"tabungan",category:"Tabungan",nominal:init,recipientName:name,recipientBank:"ChainlyBank Tabungan",recipientAcct:S.account.number});
+      g.balance=init;g.history.unshift({at:new Date().toISOString(),amount:init,note:LT("Setoran awal","Initial deposit")});
+      save();closeModal();render();toast("✓ "+LT("Tabungan tujuan dibuat","Goal pocket created"));
+    });
+  }else{save();closeModal();render();toast("✓ "+LT("Tabungan tujuan dibuat","Goal pocket created"))}
+}
+function goalMove(id,dir){
+  var g=goalById(id);if(!g)return;
+  document.getElementById("overlay").innerHTML='<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">'+
+  '<h2>'+g.icon+" "+(dir==="in"?LT("Isi Tabungan","Deposit to "):LT("Tarik Tabungan","Withdraw from "))+esc(g.name)+'</h2>'+
+  '<p class="muted small" style="margin-top:6px">'+LT("Saldo kantong","Pocket balance")+": <b>"+rp(g.balance)+"</b> • "+LT("Saldo utama","Main balance")+": <b>"+rp(S.account.balance)+'</b></p>'+
+  '<label>'+LT("Nominal (Rp)","Amount (Rp)")+'</label><input id="gAmt" type="number" inputmode="numeric" placeholder="100000">'+
+  '<div style="display:flex;gap:8px;margin-top:10px">'+[50000,100000,250000,500000].map(function(a){
+    return '<button class="btn small ghost" style="flex:1" onclick="document.getElementById(\'gAmt\').value='+a+'">'+rp(a)+'</button>'}).join("")+'</div>'+
+  '<div id="gErr"></div><div style="height:16px"></div>'+
+  '<button class="btn block" onclick="goalMoveGo(\''+id+"','"+dir+'\')">'+(dir==="in"?LT("Isi Sekarang","Deposit Now"):LT("Tarik ke Saldo Utama","Withdraw to Main"))+'</button>'+
+  '<div style="height:10px"></div><button class="btn ghost block" onclick="closeModal()">'+LT("Batal","Cancel")+'</button></div></div>';
+}
+function goalMoveGo(id,dir){
+  var g=goalById(id),amt=Math.floor(+document.getElementById("gAmt").value||0);
+  var err=document.getElementById("gErr");
+  if(amt<=0){err.innerHTML='<div class="err">'+t("invalidAmt")+'</div>';return}
+  if(dir==="in"&&amt>S.account.balance){err.innerHTML='<div class="err">'+t("insufficient")+'</div>';return}
+  if(dir==="out"&&amt>g.balance){err.innerHTML='<div class="err">'+LT("Saldo kantong tidak cukup.","Pocket balance is not enough.")+'</div>';return}
+  function exec(){
+    if(dir==="in"){
+      pushTx("🎯",LT("Isi tabungan ","Goal deposit ")+g.name,-amt,
+        {kind:"tabungan",category:"Tabungan",nominal:amt,recipientName:g.name,recipientBank:"ChainlyBank Tabungan",recipientAcct:S.account.number});
+      g.balance+=amt;g.history.unshift({at:new Date().toISOString(),amount:amt,note:LT("Setoran manual","Manual deposit")});
+      addNotif("🎯",LT("Tabungan bertambah","Savings grew"),g.name+" +"+rp(amt)+" ("+goalPct(g)+"%)");
+    }else{
+      pushTx("🎯",LT("Tarik tabungan ","Goal withdrawal ")+g.name,amt,
+        {kind:"tabungan",category:"Tabungan",nominal:amt,senderName:g.name,senderBank:"ChainlyBank Tabungan",senderAcct:S.account.number,recipientName:S.account.holder,recipientBank:"ChainlyBank",recipientAcct:S.account.number});
+      g.balance-=amt;g.history.unshift({at:new Date().toISOString(),amount:-amt,note:LT("Penarikan ke saldo utama","Withdrawn to main balance")});
+    }
+    save();closeModal();render();
+    toast("✓ "+(dir==="in"?LT("Tabungan terisi","Deposit done"):LT("Dana kembali ke saldo utama","Funds returned to main balance")));
+  }
+  if(dir==="in")askPin(exec);else exec();
+}
+function goalAutoForm(id){
+  var g=goalById(id);if(!g)return;
+  document.getElementById("overlay").innerHTML='<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">'+
+  '<h2>🔁 Autodebet '+esc(g.name)+'</h2>'+
+  '<div class="row-item"><span class="ic">🔁</span><span><b>'+LT("Aktifkan autodebet","Enable autodebet")+'</b><small>'+LT("Otomatis dari saldo utama","Automatically from main balance")+'</small></span>'+
+  '<span class="end"><label class="switch"><input type="checkbox" id="gaOn" '+(g.auto&&g.auto.on?"checked":"")+'><i></i></label></span></div>'+
+  '<label>'+LT("Frekuensi","Frequency")+'</label><select id="gaFreq">'+
+    [["harian",LT("Harian","Daily")],["mingguan",LT("Mingguan","Weekly")],["bulanan",LT("Bulanan","Monthly")]].map(function(o){
+      return '<option value="'+o[0]+'"'+(g.auto&&g.auto.freq===o[0]?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select>'+
+  '<label>'+LT("Nominal per periode (Rp)","Amount per period (Rp)")+'</label><input id="gaAmt" type="number" inputmode="numeric" value="'+(g.auto?g.auto.amount:100000)+'">'+
+  '<p class="muted small" style="margin-top:10px">'+LT("Jadwal berikutnya","Next run")+": <b>"+(g.auto?finDate(g.auto.next):"-")+'</b></p>'+
+  '<div style="height:14px"></div><button class="btn block" onclick="goalAutoSave(\''+id+'\')">'+LT("Simpan Autodebet","Save Autodebet")+'</button>'+
+  '<div style="height:10px"></div><button class="btn ghost block" onclick="goalAutoRunNow(\''+id+'\')">▶ '+LT("Jalankan Sekarang (simulasi)","Run Now (simulate)")+'</button>'+
+  '<div style="height:10px"></div><button class="btn ghost block" onclick="closeModal()">'+LT("Batal","Cancel")+'</button></div></div>';
+}
+function goalAutoSave(id){
+  var g=goalById(id),amt=Math.floor(+document.getElementById("gaAmt").value||0);
+  if(amt<=0){toast(t("invalidAmt"));return}
+  var freq=document.getElementById("gaFreq").value;
+  g.auto={on:document.getElementById("gaOn").checked,freq:freq,amount:amt,next:nextAutoDate(freq)};
+  save();closeModal();render();toast("✓ "+LT("Autodebet disimpan","Autodebet saved"));
+}
+function goalAutoRunNow(id){
+  var g=goalById(id);if(!g||!g.auto)return;
+  var amt=Math.min(g.auto.amount,Math.max(g.target-g.balance,0));
+  if(amt<=0){toast(LT("Target sudah tercapai 🎉","Target already reached 🎉"));return}
+  if(amt>S.account.balance){toast(t("insufficient"));return}
+  askPin(function(){
+    pushTx("🎯",LT("Autodebet tabungan ","Goal autodebet ")+g.name,-amt,
+      {kind:"tabungan",category:"Tabungan",nominal:amt,recipientName:g.name,recipientBank:"ChainlyBank Tabungan",recipientAcct:S.account.number,note:"Autodebet "+g.auto.freq});
+    g.balance+=amt;g.history.unshift({at:new Date().toISOString(),amount:amt,note:"Autodebet "+g.auto.freq+" (simulasi)"});
+    g.auto.next=nextAutoDate(g.auto.freq);save();closeModal();render();
+    toast("✓ Autodebet "+rp(amt)+" → "+g.name);
+  });
+}
+function goalDetail(id){
+  var g=goalById(id);if(!g)return;
+  document.getElementById("overlay").innerHTML='<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">'+
+  '<h2>'+g.icon+" "+esc(g.name)+'</h2>'+
+  '<table class="review-table">'+
+  svcRow(LT("Saldo kantong","Pocket balance"),"<b>"+rp(g.balance)+"</b>")+
+  svcRow(LT("Target","Target"),rp(g.target))+
+  svcRow(LT("Progres","Progress"),goalPct(g)+"%")+
+  svcRow("Deadline",g.deadline?finDate(g.deadline):"-")+
+  svcRow("Autodebet",g.auto&&g.auto.on?g.auto.freq+" "+rp(g.auto.amount):LT("Mati","Off"))+'</table>'+
+  '<h3 style="margin:16px 0 6px">'+LT("Riwayat","History")+'</h3>'+
+  (g.history.length?g.history.slice(0,10).map(function(h){
+    return '<div class="row-item"><span class="ic">'+(h.amount>0?"➕":"➖")+'</span><span><b>'+esc(h.note)+'</b><small>'+finDate(h.at)+'</small></span>'+
+    '<span class="end"><b class="'+(h.amount>0?"pos":"")+'">'+(h.amount>0?"+":"−")+rp(Math.abs(h.amount))+'</b></span></div>'}).join("")
+    :'<p class="muted">'+LT("Belum ada riwayat.","No history yet.")+'</p>')+
+  '<div style="height:16px"></div><button class="btn ghost block" onclick="goalClose(\''+id+'\')">🗑 '+LT("Tutup Kantong, Dana Kembali","Close Pocket, Refund Funds")+'</button>'+
+  '<div style="height:10px"></div><button class="btn block" onclick="closeModal()">'+LT("Selesai","Done")+'</button></div></div>';
+}
+function goalClose(id){
+  var g=goalById(id);if(!g)return;
+  confirmModal(LT("Tutup kantong ","Close pocket ")+esc(g.name)+"?",
+    svcRow(LT("Dana kembali ke saldo utama","Refund to main balance"),"<b>"+rp(g.balance)+"</b>"),
+    LT("Ya, Tutup Kantong","Yes, Close Pocket"),function(){
+      if(g.balance>0)pushTx("🎯",LT("Tutup tabungan ","Closed goal ")+g.name,g.balance,
+        {kind:"tabungan",category:"Tabungan",nominal:g.balance,senderName:g.name,senderBank:"ChainlyBank Tabungan",senderAcct:S.account.number,recipientName:S.account.holder,recipientBank:"ChainlyBank",recipientAcct:S.account.number});
+      fin().goals=fin().goals.filter(function(x){return x.id!==id});
+      save();closeModal();render();toast("✓ "+LT("Kantong ditutup, dana kembali","Pocket closed, funds refunded"));
+    });
+}
+
+/* ---------- 3. Bayar tagihan lengkap ---------- */
+var BILLERS=[
+ {id:"pln-token",icon:"⚡",name:"PLN Token",cust:LT("Nomor Meter / ID Pelanggan","Meter / Customer ID"),fee:2500,token:true},
+ {id:"pln",icon:"💡",name:"PLN Pascabayar",cust:LT("ID Pelanggan PLN","PLN Customer ID"),fee:2500},
+ {id:"pdam",icon:"💧",name:"PDAM",cust:LT("Nomor Pelanggan PDAM","PDAM Customer No."),fee:2500},
+ {id:"internet",icon:"🌐",name:"Internet / TV",cust:LT("ID Pelanggan","Customer ID"),fee:2500},
+ {id:"bpjs",icon:"🏥",name:"BPJS Kesehatan",cust:LT("Nomor Virtual Account BPJS","BPJS Virtual Account"),fee:0},
+ {id:"pajak",icon:"🚗",name:LT("Pajak Kendaraan / PBB","Vehicle Tax / PBB"),cust:LT("Nomor Polisi / NOP PBB","Plate / PBB Number"),fee:5000},
+ {id:"kartu-kredit",icon:"💳",name:LT("Kartu Kredit","Credit Card"),cust:LT("Nomor Kartu Kredit","Credit Card Number"),fee:0},
+ {id:"pendidikan",icon:"🎓",name:LT("Pendidikan","Education"),cust:LT("Nomor Induk / VA Kampus","Student ID / Campus VA"),fee:2500}
+];
+function billerById(id){return BILLERS.filter(function(b){return b.id===id})[0]||BILLERS[0]}
+var BILL={type:"pln-token",cust:"",found:null,tokenAmt:50000};
+function billLookupAmount(type,cust){
+  var h=0,s=type+cust;for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
+  var ranges={"pln":[85000,450000],"pdam":[45000,220000],"internet":[199000,549000],
+    "bpjs":[35000,150000],"pajak":[350000,2400000],"kartu-kredit":[250000,3500000],"pendidikan":[500000,4500000]};
+  var r=ranges[type]||[50000,300000];
+  return Math.round((r[0]+(h%(r[1]-r[0])))/500)*500;
+}
+function billCheck(){
+  var cust=(document.getElementById("billCust")||{}).value||"";
+  BILL.cust=cust.trim();
+  var digits=BILL.cust.replace(/\D/g,"");
+  if(digits.length<6){BILL.found=null;render();toast(LT("ID pelanggan minimal 6 digit","Customer ID needs at least 6 digits"));return}
+  var b=billerById(BILL.type);
+  BILL.found={name:simNameFor(digits),amount:b.token?BILL.tokenAmt:billLookupAmount(BILL.type,digits),
+    due:new Date(Date.now()+6*864e5).toISOString().slice(0,10),period:new Date().toLocaleDateString(S.lang==="en"?"en-GB":"id-ID",{month:"long",year:"numeric"})};
+  render();
+}
+function billSetType(id){BILL.type=id;BILL.found=null;render()}
+function viewBills(){
+  var f=fin(),b=billerById(BILL.type);
+  var hist=f.bills.history.slice(0,8);
+  return '<div class="pad"><div class="back-row"><button onclick="go(\'home\')">←</button><h2>🧾 '+LT("Bayar Tagihan","Pay Bills")+'</h2></div>'+
+  '<div class="bill-grid">'+BILLERS.map(function(x){
+    return '<button class="bill-tile '+(BILL.type===x.id?"on":"")+'" onclick="billSetType(\''+x.id+'\')"><span>'+x.icon+'</span>'+esc(x.name)+'</button>';
+  }).join("")+
+  '<button class="bill-tile" onclick="go(\'pulsa\')"><span>📱</span>'+LT("Pulsa & Data","Credit & Data")+'</button></div>'+
+  '<div class="fin-card"><h3>'+b.icon+" "+esc(b.name)+'</h3>'+
+    '<label>'+esc(b.cust)+'</label><input id="billCust" inputmode="numeric" placeholder="12345678901" value="'+esc(BILL.cust)+'" oninput="BILL.cust=this.value;BILL.found=null">'+
+    (b.token?'<label>'+LT("Nominal token","Token amount")+'</label><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+      [20000,50000,100000,200000,500000].map(function(a){
+        return '<button class="btn small '+(BILL.tokenAmt===a?"":"ghost")+'" onclick="BILL.tokenAmt='+a+';if(BILL.found)BILL.found.amount='+a+';render()">'+rp(a)+'</button>'}).join("")+'</div>':"")+
+    '<div style="height:14px"></div><button class="btn ghost block" onclick="billCheck()">🔍 '+LT("Cek Tagihan","Check Bill")+'</button>'+
+    (BILL.found?'<div class="found-box"><b>✅ '+esc(BILL.found.name)+'</b>'+
+      '<table class="review-table">'+
+      svcRow(esc(b.cust),esc(BILL.cust))+
+      (b.token?"":svcRow(LT("Periode","Period"),esc(BILL.found.period))+svcRow(LT("Jatuh tempo","Due date"),finDate(BILL.found.due)))+
+      svcRow(LT("Nominal","Amount"),rp(BILL.found.amount))+
+      svcRow(LT("Biaya admin","Admin fee"),b.fee?rp(b.fee):LT("Gratis","Free"))+
+      svcRow("<b>Total</b>","<b>"+rp(BILL.found.amount+b.fee)+"</b>")+'</table></div>'+
+      '<div style="height:14px"></div><button class="btn block" onclick="billPay()">'+LT("Bayar Sekarang","Pay Now")+'</button>'+
+      '<div style="height:10px"></div><button class="btn ghost block" onclick="billScheduleSave()">🔔 '+LT("Simpan & Ingatkan Tiap Bulan","Save & Remind Monthly")+'</button>'
+      :'<p class="muted small" style="margin-top:12px">'+LT("Masukkan ID pelanggan, nama dan nominal terdeteksi otomatis (simulasi).","Enter a customer ID, name and amount are auto-detected (simulated).")+'</p>')+
+  '</div>'+
+  '<div class="fin-card"><h3>🔔 '+LT("Tagihan Terjadwal & Pengingat","Scheduled Bills & Reminders")+'</h3>'+
+    (f.bills.schedules.length?f.bills.schedules.map(function(s){
+      var bb=billerById(s.type),due=nextDueDay(s.dueDay);
+      var daysLeft=Math.ceil((new Date(due)-new Date(new Date().toISOString().slice(0,10)))/864e5);
+      return '<div class="row-item"><span class="ic">'+bb.icon+'</span><span><b>'+esc(bb.name)+" • "+esc(s.name)+'</b>'+
+      '<small>'+esc(s.cust)+" • "+LT("jatuh tempo","due")+" "+finDate(due)+'</small></span>'+
+      '<span class="end"><span class="badge '+(daysLeft<=3?"warn":"ok")+'">'+(daysLeft<=0?LT("Hari ini","Today"):daysLeft+" "+LT("hari lagi","days left"))+'</span>'+
+      '<div style="margin-top:6px;display:flex;gap:6px;align-items:center;justify-content:flex-end">'+
+      '<small class="muted">Autodebet</small><label class="switch"><input type="checkbox" '+(s.autodebet?"checked":"")+' onchange="billToggleAuto(\''+s.id+'\',this.checked)"><i></i></label>'+
+      '<button class="btn small" onclick="billPayScheduled(\''+s.id+'\')">'+LT("Bayar","Pay")+'</button></div></span></div>';
+    }).join(""):'<p class="muted">'+LT("Belum ada tagihan terjadwal.","No scheduled bills yet.")+'</p>')+'</div>'+
+  '<div class="fin-card"><h3>🧾 '+LT("Riwayat Pembayaran Tagihan","Bill Payment History")+'</h3>'+
+    (hist.length?hist.map(function(h){
+      return '<div class="row-item"><span class="ic">'+h.icon+'</span><span><b>'+esc(h.title)+'</b><small>'+finDate(h.at)+" • "+esc(h.cust)+'</small></span>'+
+      '<span class="end"><b>−'+rp(h.total)+'</b></span></div>'}).join("")
+      :'<p class="muted">'+LT("Belum ada pembayaran tagihan.","No bill payments yet.")+'</p>')+'</div></div>';
+}
+function nextDueDay(day){
+  var now=new Date(),d=new Date(now.getFullYear(),now.getMonth(),day);
+  if(d<new Date(now.getFullYear(),now.getMonth(),now.getDate()))d=new Date(now.getFullYear(),now.getMonth()+1,day);
+  return d.toISOString().slice(0,10);
+}
+function genPlnToken(){
+  var out="";for(var i=0;i<20;i++)out+=Math.floor(Math.random()*10);
+  return out.replace(/(.{4})/g,"$1 ").trim();
+}
+function billPay(){
+  var b=billerById(BILL.type);if(!BILL.found)return;
+  var total=BILL.found.amount+b.fee;
+  if(total>S.account.balance){toast(t("insufficient"));return}
+  confirmModal(LT("Review Pembayaran","Payment Review"),
+    svcRow(LT("Tagihan","Bill"),b.icon+" "+esc(b.name))+
+    svcRow(LT("Atas nama","Name"),"<b>"+esc(BILL.found.name)+"</b>")+
+    svcRow(esc(b.cust),esc(BILL.cust))+
+    svcRow(LT("Nominal","Amount"),rp(BILL.found.amount))+
+    svcRow(LT("Biaya admin","Admin fee"),b.fee?rp(b.fee):LT("Gratis","Free"))+
+    svcRow("<b>Total</b>","<b>"+rp(total)+"</b>")+
+    svcRow(LT("Saldo setelah","Balance after"),rp(S.account.balance-total)),
+    LT("Konfirmasi & PIN","Confirm & PIN"),function(){
+      askPin(function(){
+        processingThen(function(){
+          var token=b.token?genPlnToken():"";
+          var tx=pushTx(b.icon,LT("Bayar ","Pay ")+b.name+" "+BILL.cust,-total,
+            {kind:"payment",category:"Tagihan",nominal:BILL.found.amount,fee:b.fee,
+             senderName:S.account.holder,senderBank:"ChainlyBank",senderAcct:S.account.number,
+             recipientName:BILL.found.name,recipientBank:b.name,recipientAcct:BILL.cust,
+             note:LT("Pembayaran ","Payment ")+b.name+(token?" • Token "+token:"")});
+          fin().bills.history.unshift({at:new Date().toISOString(),icon:b.icon,
+            title:b.name+" • "+BILL.found.name,cust:BILL.cust,total:total,token:token});
+          addNotif(b.icon,LT("Tagihan terbayar","Bill paid"),b.name+" "+rp(total)+(token?" • Token "+token:""));
+          save();
+          receipt(tx,token?svcRow("⚡ Token PLN",'<span class="token-big" style="font-size:1.05rem">'+token+"</span>"):"");
+          BILL.found=null;
+        });
+      });
+    });
+}
+function billScheduleSave(){
+  if(!BILL.found)return;
+  fin().bills.schedules.unshift({id:finUid("B"),type:BILL.type,cust:BILL.cust,name:BILL.found.name,
+    dueDay:15,autodebet:false});
+  save();render();toast("🔔 "+LT("Tagihan disimpan, diingatkan tiap bulan","Bill saved, monthly reminder on"));
+}
+function billToggleAuto(id,on){
+  var s=fin().bills.schedules.filter(function(x){return x.id===id})[0];
+  if(s){s.autodebet=on;save();toast(on?"🔁 Autodebet "+LT("aktif","on"):"Autodebet "+LT("mati","off"))}
+}
+function billPayScheduled(id){
+  var s=fin().bills.schedules.filter(function(x){return x.id===id})[0];if(!s)return;
+  BILL.type=s.type;BILL.cust=s.cust;
+  var b=billerById(s.type),digits=s.cust.replace(/\D/g,"");
+  BILL.found={name:s.name,amount:b.token?50000:billLookupAmount(s.type,digits),
+    due:nextDueDay(s.dueDay),period:new Date().toLocaleDateString(S.lang==="en"?"en-GB":"id-ID",{month:"long",year:"numeric"})};
+  render();window.scrollTo(0,0);
+  var ph=document.getElementById("phone");if(ph)ph.scrollTop=0;
+}
+
+/* ---------- 4. Split bill & minta uang ---------- */
+var SPLIT_FORM={mode:"equal"};
+function drawQrInto(canvasId,payload){
+  var c=document.getElementById(canvasId);
+  if(!c||typeof qrcode==="undefined")return;
+  try{
+    var qr=qrcode(0,"M");qr.addData(payload,"Byte");qr.make();
+    var n=qr.getModuleCount(),quiet=3,size=c.width,cell=size/(n+quiet*2),x=c.getContext("2d");
+    x.fillStyle="#fff";x.fillRect(0,0,size,size);x.fillStyle="#0B2A52";
+    for(var r=0;r<n;r++)for(var col=0;col<n;col++)
+      if(qr.isDark(r,col))x.fillRect((col+quiet)*cell,(r+quiet)*cell,Math.ceil(cell),Math.ceil(cell));
+  }catch(e){}
+}
+function myRequestPayload(amount,note){
+  return buildQrisPayload({name:S.account.holder,city:branchByCode(S.account.branchCode).city,
+    amount:amount>0?amount:0,merchantId:S.account.number,ref:"CB"+S.account.number,
+    accountNumber:S.account.number,accountToken:(typeof ensureSyncToken==="function"?ensureSyncToken():null)});
+}
+function viewSplit(){
+  var f=fin();
+  var inbox=f.requests.filter(function(r){return r.dir==="in"});
+  var outbox=f.requests.filter(function(r){return r.dir==="out"});
+  return '<div class="pad"><div class="back-row"><button onclick="go(\'home\')">←</button><h2>🧾 '+LT("Split Bill & Minta Uang","Split Bill & Request Money")+'</h2></div>'+
+  (inbox.filter(function(r){return r.status==="pending"}).length?
+    '<div class="fin-card"><h3>📥 '+LT("Permintaan Masuk","Incoming Requests")+'</h3>'+
+    inbox.map(function(r){
+      return '<div class="row-item"><span class="ic">💸</span><span><b>'+esc(r.fromName)+'</b><small>'+esc(r.note)+" • "+finDate(r.at)+'</small></span>'+
+      '<span class="end"><b>'+rp(r.amount)+'</b><div style="margin-top:6px;display:flex;gap:6px;justify-content:flex-end">'+
+      (r.status==="pending"
+        ?'<button class="btn small" onclick="requestAccept(\''+r.id+'\')">'+LT("Bayar","Pay")+'</button>'+
+         '<button class="btn small ghost" onclick="requestReject(\''+r.id+'\')">'+LT("Tolak","Reject")+'</button>'
+        :'<span class="badge '+(r.status==="paid"?"ok":"bad")+'">'+(r.status==="paid"?LT("Terbayar","Paid"):LT("Ditolak","Rejected"))+'</span>')+
+      '</div></span></div>';
+    }).join("")+'</div>':"")+
+  '<div class="fin-card"><h3>➗ '+LT("Buat Split Bill","Create Split Bill")+'</h3>'+
+    '<label>'+LT("Judul","Title")+'</label><input id="spTitle" placeholder="'+LT("cth. Makan malam tim","e.g. Team dinner")+'">'+
+    '<label>'+LT("Total tagihan (Rp)","Total bill (Rp)")+'</label><input id="spTotal" type="number" inputmode="numeric" placeholder="240000">'+
+    '<label>'+LT("Cara bagi","Split method")+'</label><div class="seg2" style="display:inline-flex">'+
+      '<button class="'+(SPLIT_FORM.mode==="equal"?"on":"")+'" onclick="SPLIT_FORM.mode=\'equal\';render()">'+LT("Bagi rata","Equal")+'</button>'+
+      '<button class="'+(SPLIT_FORM.mode==="manual"?"on":"")+'" onclick="SPLIT_FORM.mode=\'manual\';render()">'+LT("Manual","Manual")+'</button></div>'+
+    '<label>'+LT("Peserta (sesama ChainlyBank)","Participants (ChainlyBank users)")+'</label>'+
+    CB_FRIENDS.filter(function(p){return p.number!==S.account.number}).map(function(p){
+      return '<div class="part-row"><input type="checkbox" class="spPart" value="'+p.number+'" data-name="'+esc(p.name)+'">'+
+      '<span class="ic" style="width:40px;height:40px;border-radius:12px;background:'+p.color+';color:#fff;display:grid;place-items:center;font-weight:800">'+initialsOf(p.name)+'</span>'+
+      '<span><b>'+esc(p.name)+'</b><br><small class="muted">ChainlyBank ••••'+p.number.slice(-4)+'</small></span>'+
+      (SPLIT_FORM.mode==="manual"?'<input type="number" inputmode="numeric" class="spAmt" data-num="'+p.number+'" placeholder="Rp">':"")+'</div>';
+    }).join("")+
+    '<div id="spErr"></div><div style="height:14px"></div>'+
+    '<button class="btn block" onclick="splitCreate()">'+LT("Buat Split Bill","Create Split Bill")+'</button></div>'+
+  '<div class="fin-card"><h3>💸 '+LT("Minta Uang","Request Money")+'</h3>'+
+    '<label>'+LT("Nominal (Rp)","Amount (Rp)")+'</label><input id="rqAmt" type="number" inputmode="numeric" placeholder="75000">'+
+    '<label>'+LT("Catatan","Note")+'</label><input id="rqNote" placeholder="'+LT("cth. Patungan kado","e.g. Gift share")+'">'+
+    '<label>'+LT("Minta ke (opsional)","Request from (optional)")+'</label><select id="rqTo"><option value="">'+LT("Siapa saja (QR umum)","Anyone (general QR)")+'</option>'+
+      CB_FRIENDS.filter(function(p){return p.number!==S.account.number}).map(function(p){
+        return '<option value="'+p.number+'" data-name="'+esc(p.name)+'">'+esc(p.name)+'</option>'}).join("")+'</select>'+
+    '<div style="height:14px"></div><button class="btn block" onclick="requestCreate()">▦ '+LT("Buat QR Minta Uang","Create Request QR")+'</button>'+
+    (outbox.length?'<h3 style="margin-top:18px">'+LT("Permintaan Terkirim","Sent Requests")+'</h3>'+outbox.slice(0,6).map(function(r){
+      return '<div class="row-item"><span class="ic">▦</span><span><b>'+esc(r.toName||LT("QR umum","General QR"))+'</b><small>'+esc(r.note)+" • "+finDate(r.at)+'</small></span>'+
+      '<span class="end"><b>'+rp(r.amount)+'</b><div><span class="badge '+(r.status==="paid"?"ok":"warn")+'">'+(r.status==="paid"?LT("Terbayar","Paid"):LT("Menunggu","Pending"))+'</span></div></span></div>';
+    }).join(""):"")+'</div>'+
+  '<div class="fin-card"><h3>🧾 '+LT("Split Bill Saya","My Split Bills")+'</h3>'+
+    (f.splits.length?f.splits.map(function(sp){
+      var paid=sp.parts.filter(function(p){return p.paid}).length;
+      var got=sp.parts.filter(function(p){return p.paid}).reduce(function(a,p){return a+p.amount},0);
+      return '<div class="row-item"><span class="ic">➗</span><span><b>'+esc(sp.title)+'</b><small>'+
+        paid+"/"+sp.parts.length+" "+LT("terbayar","paid")+" • "+finDate(sp.at)+'</small></span>'+
+        '<span class="end"><b>'+rp(got)+" / "+rp(sp.total)+'</b><div style="margin-top:5px">'+
+        '<button class="btn small ghost" onclick="splitDetail(\''+sp.id+'\')">'+LT("Detail & QR","Details & QR")+'</button></div></span></div>';
+    }).join(""):'<p class="muted">'+LT("Belum ada split bill.","No split bills yet.")+'</p>')+'</div></div>';
+}
+function splitCreate(){
+  var title=document.getElementById("spTitle").value.trim();
+  var total=Math.floor(+document.getElementById("spTotal").value||0);
+  var err=document.getElementById("spErr");
+  var checked=Array.prototype.slice.call(document.querySelectorAll(".spPart:checked"));
+  if(!title||total<=0||!checked.length){
+    err.innerHTML='<div class="err">'+LT("Isi judul, total, dan pilih minimal 1 peserta.","Enter title, total, and pick at least 1 participant.")+'</div>';return;
+  }
+  var parts;
+  if(SPLIT_FORM.mode==="manual"){
+    parts=checked.map(function(c){
+      var inp=document.querySelector('.spAmt[data-num="'+c.value+'"]');
+      return {number:c.value,name:c.dataset.name,amount:Math.floor(+inp.value||0),paid:false};
+    });
+    var sum=parts.reduce(function(a,p){return a+p.amount},0);
+    if(parts.some(function(p){return p.amount<=0})||sum!==total){
+      err.innerHTML='<div class="err">'+LT("Jumlah manual harus sama dengan total ("+rp(total)+"), sekarang "+rp(sum)+".","Manual amounts must equal the total ("+rp(total)+"), now "+rp(sum)+".")+'</div>';return;
+    }
+  }else{
+    var each=Math.floor(total/checked.length),rest=total-each*checked.length;
+    parts=checked.map(function(c,i){
+      return {number:c.value,name:c.dataset.name,amount:each+(i<rest?1:0),paid:false};
+    });
+  }
+  var sp={id:finUid("SP"),title:title,total:total,at:new Date().toISOString(),parts:parts};
+  fin().splits.unshift(sp);save();
+  parts.forEach(function(p){
+    notifyPerson(p.number,"➗",LT("Split bill dari ","Split bill from ")+S.account.holder,
+      sp.title+" • "+rp(p.amount));
+  });
+  render();splitDetail(sp.id);
+  toast("✓ "+LT("Split bill dibuat","Split bill created"));
+}
+function splitDetail(id){
+  var sp=fin().splits.filter(function(x){return x.id===id})[0];if(!sp)return;
+  document.getElementById("overlay").innerHTML='<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">'+
+  '<h2>➗ '+esc(sp.title)+'</h2><p class="muted small">'+LT("Total","Total")+" "+rp(sp.total)+" • "+finDate(sp.at)+'</p>'+
+  sp.parts.map(function(p,i){
+    return '<div style="border:1.5px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;text-align:center">'+
+    '<b>'+esc(p.name)+'</b> <span class="badge '+(p.paid?"ok":"warn")+'">'+(p.paid?LT("Terbayar ✓","Paid ✓"):LT("Belum bayar","Unpaid"))+'</span>'+
+    '<div style="font-size:1.25rem;font-weight:900;margin:6px 0">'+rp(p.amount)+'</div>'+
+    (p.paid?"":'<div class="qr-mini"><canvas id="spQr'+i+'" width="156" height="156"></canvas></div>'+
+      '<p class="muted small">QRIS '+LT("ke","to")+" "+esc(S.account.holder)+'</p>'+
+      '<div style="display:flex;gap:8px;margin-top:10px">'+
+      '<button class="btn small ghost" style="flex:1" onclick="splitRemind(\''+id+"',"+i+')">🔔 '+LT("Ingatkan","Remind")+'</button>'+
+      '<button class="btn small" style="flex:1" onclick="splitMarkPaid(\''+id+"',"+i+')">✓ '+LT("Tandai Terbayar","Mark Paid")+'</button></div>')+
+    '</div>';
+  }).join("")+
+  '<div style="height:16px"></div><button class="btn ghost block" onclick="splitShare(\''+id+'\')">📋 '+LT("Salin Teks Tagihan","Copy Bill Text")+'</button>'+
+  '<div style="height:10px"></div><button class="btn block" onclick="closeModal();render()">'+LT("Selesai","Done")+'</button></div></div>';
+  sp.parts.forEach(function(p,i){if(!p.paid)drawQrInto("spQr"+i,myRequestPayload(p.amount,sp.title))});
+}
+function splitShare(id){
+  var sp=fin().splits.filter(function(x){return x.id===id})[0];if(!sp)return;
+  var txt="➗ Split Bill: "+sp.title+" ("+rp(sp.total)+")\n"+
+    sp.parts.map(function(p){return "• "+p.name+": "+rp(p.amount)+(p.paid?" ✓":"")}).join("\n")+
+    "\n"+LT("Bayar via QRIS / transfer ChainlyBank ke ","Pay via QRIS / ChainlyBank transfer to ")+S.account.holder+" ("+S.account.number+")";
+  copyText(txt,LT("Teks tagihan tersalin","Bill text copied"));
+}
+function splitRemind(id,i){
+  var sp=fin().splits.filter(function(x){return x.id===id})[0];if(!sp)return;
+  var p=sp.parts[i];
+  notifyPerson(p.number,"🔔",LT("Pengingat split bill","Split bill reminder"),
+    sp.title+" • "+rp(p.amount)+" • "+LT("ke","to")+" "+S.account.holder);
+  toast("🔔 "+LT("Pengingat terkirim ke ","Reminder sent to ")+p.name);
+}
+function splitMarkPaid(id,i){
+  var sp=fin().splits.filter(function(x){return x.id===id})[0];if(!sp)return;
+  var p=sp.parts[i];if(p.paid)return;
+  p.paid=true;
+  pushTx("➗",LT("Split bill ","Split bill ")+sp.title+" • "+p.name,p.amount,
+    {kind:"transfer",category:"Transfer",nominal:p.amount,senderName:p.name,senderBank:"ChainlyBank",
+     senderAcct:p.number,recipientName:S.account.holder,recipientBank:"ChainlyBank",
+     recipientAcct:S.account.number,note:"Split bill: "+sp.title});
+  addNotif("➗",LT("Split bill terbayar","Split bill paid"),p.name+" "+rp(p.amount));
+  save();splitDetail(id);
+  toast("✓ "+p.name+" "+rp(p.amount));
+}
+function requestCreate(){
+  var amt=Math.floor(+document.getElementById("rqAmt").value||0);
+  var note=document.getElementById("rqNote").value.trim()||LT("Minta uang","Money request");
+  var sel=document.getElementById("rqTo");
+  var toNumber=sel.value,toName=toNumber?sel.options[sel.selectedIndex].dataset.name:"";
+  if(amt<=0){toast(t("invalidAmt"));return}
+  var r={id:finUid("RQ"),dir:"out",toNumber:toNumber,toName:toName,amount:amt,note:note,
+    at:new Date().toISOString(),status:"pending"};
+  fin().requests.unshift(r);save();
+  if(toNumber)notifyPerson(toNumber,"💸",LT("Permintaan uang dari ","Money request from ")+S.account.holder,
+    note+" • "+rp(amt));
+  document.getElementById("overlay").innerHTML='<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal" style="text-align:center">'+
+  '<h2>💸 '+LT("Minta Uang","Request Money")+'</h2>'+
+  '<div style="font-size:1.6rem;font-weight:900;margin:8px 0">'+rp(amt)+'</div>'+
+  '<p class="muted small">'+esc(note)+(toName?" • "+LT("ke","to")+" "+esc(toName):"")+'</p>'+
+  '<div class="qr-mini"><canvas id="rqQr" width="156" height="156"></canvas></div>'+
+  '<p class="muted small">QRIS '+LT("ke","to")+" "+esc(S.account.holder)+" • "+S.account.number+'</p>'+
+  '<div style="height:14px"></div><button class="btn ghost block" onclick="copyText(\''+
+    LT("Halo, minta tolong transfer ","Hi, please transfer ")+rp(amt)+" ("+esc(note).replace(/'/g,"")+") "+LT("ke ChainlyBank ","to ChainlyBank ")+S.account.number+" a.n. "+esc(S.account.holder).replace(/'/g,"")+
+    '\',\''+LT("Teks permintaan tersalin","Request text copied")+'\')">📋 '+LT("Salin Teks Permintaan","Copy Request Text")+'</button>'+
+  '<div style="height:10px"></div><button class="btn block" onclick="closeModal();render()">'+LT("Selesai","Done")+'</button></div></div>';
+  drawQrInto("rqQr",myRequestPayload(amt,note));
+}
+function requestAccept(id){
+  var r=fin().requests.filter(function(x){return x.id===id})[0];if(!r||r.status!=="pending")return;
+  if(r.amount>S.account.balance){toast(t("insufficient"));return}
+  confirmModal(LT("Bayar Permintaan","Pay Request"),
+    svcRow(LT("Ke","To"),"<b>"+esc(r.fromName)+"</b>")+
+    svcRow(LT("Catatan","Note"),esc(r.note))+
+    svcRow(LT("Nominal","Amount"),"<b>"+rp(r.amount)+"</b>")+
+    svcRow(LT("Saldo setelah","Balance after"),rp(S.account.balance-r.amount)),
+    LT("Konfirmasi & PIN","Confirm & PIN"),function(){
+      askPin(function(){
+        var ref="CB"+Date.now();
+        var tx=pushTx("💸",LT("Minta uang: ","Money request: ")+r.note,-r.amount,
+          {kind:"transfer",category:"Transfer",nominal:r.amount,senderName:S.account.holder,
+           senderBank:"ChainlyBank",senderAcct:S.account.number,recipientName:r.fromName,
+           recipientBank:"ChainlyBank",recipientAcct:r.fromNumber,note:r.note});
+        creditChainlyAccount(r.fromNumber,r.amount,S.account.holder,S.account.number,r.note,ref,null,
+          {icon:"💸",title:LT("Permintaan uang terbayar dari ","Request paid by ")+S.account.holder,notifTitle:LT("Permintaan terbayar ","Request paid ")});
+        r.status="paid";save();receipt(tx);
+      });
+    });
+}
+function requestReject(id){
+  var r=fin().requests.filter(function(x){return x.id===id})[0];if(!r)return;
+  r.status="rejected";save();render();toast(LT("Permintaan ditolak","Request rejected"));
+}
 
 /* ---------- Render ---------- */
 function render(){
@@ -3681,14 +4505,15 @@ function render(){
     document.body.classList.remove("cb-authed");startWizard(id);return;
   }
   claimInbox();registerOwnAccount();startQrisSync();
-  var views={home:viewHome,transfer:viewTransfer,topup:viewTopup,pay:viewPay,qris:viewQris,ewallet:viewEwallet,pulsa:viewPulsa,crypto:viewCrypto,
-    history:viewHistory,card:viewCard,profile:viewProfile,kurs:viewKurs,about:viewAbout};
+  var views={home:viewHome,transfer:viewTransfer,topup:viewTopup,pay:viewBills,qris:viewQris,ewallet:viewEwallet,pulsa:viewPulsa,crypto:viewCrypto,
+    history:viewHistory,card:viewCard,profile:viewProfile,kurs:viewKurs,about:viewAbout,
+    dashboard:viewDashboard,goals:viewGoals,split:viewSplit};
   var tab=S.tab||"home";
   document.body.classList.add("cb-authed");
   document.getElementById("app").innerHTML=deskNavHtml(tab,id)+
   '<div class="app-shell" data-view="'+tab+'">'+(views[tab]||viewHome)(id)+'</div>'+
   '<nav class="bottom-nav">'+TABS.map(function(x){
-    var on=tab===x[0]||(x[0]==="home"&&["topup","pay","history","kurs","ewallet","pulsa","crypto"].indexOf(tab)>=0)||(x[0]==="profile"&&tab==="about");
+    var on=tab===x[0]||(x[0]==="home"&&["topup","pay","history","kurs","ewallet","pulsa","crypto","dashboard","goals","split"].indexOf(tab)>=0)||(x[0]==="profile"&&tab==="about");
     return '<button class="'+(on?"on":"")+'" onclick="go(\''+x[0]+'\')"><span>'+x[1]+'</span>'+tabLabel(x[0])+'</button>';
   }).join("")+'</nav>';
   if(tab==="qris"&&QRUI.mode==="receive")drawQr();

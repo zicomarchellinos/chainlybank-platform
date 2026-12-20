@@ -34,6 +34,22 @@ Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
   payments. All money is integer rupiah; every movement is recorded with
   its running balance inside a SQLite transaction. PIN required for
   money-out operations.
+- **Finance dashboard** — KPI cards, hero line chart of balance / cash
+  flow (7/30 days, tap points for values), spending-by-category donut,
+  weekly in-vs-out bars, monthly budget target and money insights.
+- **Goal savings (tabungan tujuan)** — named pockets with target,
+  deadline, icon, deposit/withdraw against the main balance (PIN to
+  deposit), daily/weekly/monthly autodebet with simulate-run, simulated
+  3.5%/yr interest, history and close-and-refund.
+- **Bills (bayar tagihan)** — PLN token (generates a 20-digit token),
+  PLN postpaid, PDAM, internet/TV, BPJS, vehicle tax/PBB, credit card
+  and education; customer-ID lookup auto-detects name and amount,
+  review + PIN, scheduled bills with due reminders and per-biller
+  autodebet toggle, payment history.
+- **Split bill & request money** — equal or manual splits among fellow
+  ChainlyBank users, per-participant QRIS request QR, share text,
+  reminders, mark-paid crediting the balance, money-request QR, and an
+  incoming-request inbox (pay with review + PIN, or reject).
 - **E-Wallet top-up (simulated)** — DANA (fee Rp1.000), OVO (Rp1.500),
   GoPay (Rp1.000), ShopeePay (Rp1.500), LinkAja (Rp1.000); Indonesian
   mobile validation (`08…`/`+62…`) and a deterministic simulated
