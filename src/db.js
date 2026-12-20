@@ -132,6 +132,23 @@ CREATE TABLE IF NOT EXISTS physical_card_requests (
   activated_at TEXT
 );
 
+-- QRIS settlement ledger (demo): every QRIS payment records where the
+-- money went. status: credited (ChainlyBank account), settled_external
+-- (merchant outside ChainlyBank), pending_account (destination account
+-- number in payload not opened yet in this demo).
+CREATE TABLE IF NOT EXISTS qris_settlements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reference TEXT NOT NULL UNIQUE,
+  payer_account_id INTEGER NOT NULL REFERENCES accounts(id),
+  merchant_name TEXT NOT NULL,
+  merchant_city TEXT NOT NULL DEFAULT '',
+  destination_account TEXT,
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  fee INTEGER NOT NULL DEFAULT 0 CHECK (fee >= 0),
+  status TEXT NOT NULL CHECK (status IN ('credited','settled_external','pending_account')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Simulated crypto holdings per account (demo prices, no real assets).
 CREATE TABLE IF NOT EXISTS crypto_holdings (
   account_id INTEGER NOT NULL REFERENCES accounts(id),

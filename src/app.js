@@ -194,6 +194,62 @@ function createApp(dbPath) {
       throw err;
     }
   }
+
+  /**
+   * Atomic QRIS payment that actually credits the destination.
+   * Destination is a ChainlyBank account (from the payload tag 62/05,
+   * legacy 62/01 or 26/02): debit payer (fee Rp0), credit destination,
+   * record both sides as type 'qris' plus a settlement row, all in ONE
+   * database transaction. Paying your OWN receive QR is allowed: debit
+   * and credit entries both recorded, balance unchanged, no money
+   * created or destroyed. Returns null on insufficient funds.
+   */
+  function qrisPayInternal(payerAccount, destinationNumber, amount, merchant, city) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const payer = db.prepare('SELECT * FROM accounts WHERE id = ?').get(payerAccount.id);
+      const dest = db.prepare('SELECT * FROM accounts WHERE account_number = ?')
+        .get(destinationNumber);
+      if (!dest) { db.exec('ROLLBACK'); return { notFound: true }; }
+      if (payer.balance < amount) { db.exec('ROLLBACK'); return null; }
+      const payerUser = getUser(payer.user_id);
+      const destInfo = lookupAccount(destinationNumber);
+      const own = dest.id === payer.id;
+      const ref = reference();
+      const payerAfter = payer.balance - amount;
+      const destAfter = own ? payer.balance : dest.balance + amount;
+      const insertTx = db.prepare(`
+        INSERT INTO transactions (account_id, type, direction, amount, fee, balance_after,
+          description, counterparty, reference) VALUES (?, 'qris', ?, ?, 0, ?, ?, ?, ?)`);
+      const outInfo = insertTx.run(payer.id, 'debit', amount, payerAfter,
+        `Pembayaran QRIS ke ${destInfo.name}${city ? ` (${city})` : ''} — dana masuk ke rekening ${destinationNumber}`,
+        destInfo.name, ref);
+      const inInfo = insertTx.run(dest.id, 'credit', amount, destAfter,
+        `QRIS masuk dari ${payerUser.name} (${payer.account_number})`,
+        payerUser.name, `${ref}-IN`);
+      db.prepare('UPDATE accounts SET balance = ? WHERE id = ?')
+        .run(own ? payer.balance : payerAfter, payer.id);
+      if (!own) {
+        db.prepare('UPDATE accounts SET balance = ? WHERE id = ?').run(destAfter, dest.id);
+      }
+      db.prepare(`
+        INSERT INTO qris_settlements (reference, payer_account_id, merchant_name,
+          merchant_city, destination_account, amount, fee, status)
+        VALUES (?, ?, ?, ?, ?, ?, 0, 'credited')`)
+        .run(ref, payer.id, merchant, city || '', destinationNumber, amount);
+      const tx = db.prepare('SELECT * FROM transactions WHERE id = ?').get(outInfo.lastInsertRowid);
+      const recipientTx = db.prepare('SELECT * FROM transactions WHERE id = ?')
+        .get(inInfo.lastInsertRowid);
+      db.exec('COMMIT');
+      return {
+        tx, balance: own ? payer.balance : payerAfter, recipientTx,
+        recipientBalance: destAfter, recipient: destInfo, own,
+      };
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
   const insufficient = (res) => res.status(400).json({
     error: 'Saldo tidak cukup.', code: 'INSUFFICIENT_BALANCE',
   });
@@ -558,9 +614,12 @@ function createApp(dbPath) {
     let merchant = String(b.merchant || '').trim();
     let city = String(b.city || '').trim();
     let amount = validAmount(b.amount);
+    let destinationAccount = null;
     // EMVCo payload path (camera scan / upload / paste in the demo UI):
     // merchant + dynamic amount come from the payload after CRC validation;
-    // a client amount is only accepted for static QR (no tag 54).
+    // a client amount is only accepted for static QR (no tag 54). The
+    // destination ChainlyBank account (tag 62/05, legacy 62/01 or 26/02)
+    // is read from the payload so the money actually arrives there.
     if (b.payload) {
       const parsed = parseQrisPayload(b.payload);
       if (parsed.error) {
@@ -572,6 +631,7 @@ function createApp(dbPath) {
       }
       merchant = parsed.name;
       city = parsed.city;
+      destinationAccount = parsed.destinationAccount;
       if (parsed.amount) amount = parsed.amount;
     }
     const fields = {};
@@ -581,15 +641,43 @@ function createApp(dbPath) {
       return res.status(400).json({ error: 'Data pembayaran QRIS tidak valid.', fields });
     }
     if (!checkPin(req, res)) return;
+    // Destination is a ChainlyBank account: credit it for real (demo),
+    // including demo merchant settlement accounts and your own QR.
+    if (destinationAccount && lookupAccount(destinationAccount)) {
+      const result = qrisPayInternal(req.account, destinationAccount, amount, merchant, city);
+      if (!result) return insufficient(res);
+      return res.status(201).json({
+        transaction: txView(result.tx), balance: result.balance, fee: 0,
+        merchant, city, amount, simulated: true, credited: true,
+        ownAccount: result.own,
+        recipient: result.recipient, recipientBalance: result.recipientBalance,
+        message: `Berhasil — dana masuk ke tujuan ${result.recipient.name} (${destinationAccount})`,
+        note: 'Demo — tidak ada dana nyata yang berpindah.',
+      });
+    }
+    // External merchant QRIS (or destination account not opened yet in
+    // this demo): debit payer, record settlement so the destination
+    // side is never a black hole.
     const result = applyTransaction(req.account.id, {
       type: 'qris', direction: 'debit', amount,
       description: `Pembayaran QRIS ke ${merchant}${city ? ` (${city})` : ''}`,
       counterparty: merchant,
     });
     if (!result) return insufficient(res);
+    const status = destinationAccount ? 'pending_account' : 'settled_external';
+    db.prepare(`
+      INSERT INTO qris_settlements (reference, payer_account_id, merchant_name,
+        merchant_city, destination_account, amount, fee, status)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?)`)
+      .run(result.tx.reference, req.account.id, merchant, city || '',
+        destinationAccount, amount, status);
     res.status(201).json({
-      transaction: txView(result.tx), balance: result.balance,
-      merchant, city, amount, simulated: true,
+      transaction: txView(result.tx), balance: result.balance, fee: 0,
+      merchant, city, amount, simulated: true, credited: false,
+      settlementStatus: status,
+      message: destinationAccount
+        ? `Dana diteruskan ke merchant ${merchant}; rekening tujuan ${destinationAccount} belum terdaftar di demo ini, kredit dicatat sebagai pending.`
+        : `Dana diteruskan ke merchant ${merchant}.`,
       note: 'Demo — tidak ada dana nyata yang berpindah.',
     });
   });

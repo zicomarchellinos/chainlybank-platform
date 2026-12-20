@@ -254,3 +254,106 @@ test('crypto validation: unknown coin, min buy, insufficient, no holding, wrong 
   });
   assert.equal(wrongPin.status, 401);
 });
+
+test('qris pay credits destination: other account, own QR, merchant, pending', async () => {
+  await loginDemo();
+  const acct = await req('GET', '/api/account', { jar: 'demo' });
+  const myNumber = acct.data.account.accountNumber;
+  // Budi Santoso 2012932626 logs in to observe his side.
+  const budiLogin = await req('POST', '/api/auth/login', {
+    jar: 'budi', body: { email: 'budi@chainlybank.id', password: 'chainlybank-demo' },
+  });
+  assert.equal(budiLogin.status, 200);
+  const budiBal = async () =>
+    (await req('GET', '/api/account', { jar: 'budi' })).data.account.balance;
+
+  // (a) Pay Budi's receive QR: payer debited, Budi credited + QRIS masuk.
+  const beforeMine = await balance();
+  const beforeBudi = await budiBal();
+  const budiPayload = buildQrisPayload({
+    name: 'Budi Santoso', city: 'Bekasi', amount: 30000,
+    merchantId: '2012932626', ref: 'CB2012932626', accountNumber: '2012932626',
+  });
+  assert.equal(parseQrisPayload(budiPayload).destinationAccount, '2012932626');
+  const payBudi = await req('POST', '/api/qris/pay', {
+    jar: 'demo', body: { payload: budiPayload, pin: PIN },
+  });
+  assert.equal(payBudi.status, 201);
+  assert.equal(payBudi.data.credited, true);
+  assert.equal(payBudi.data.fee, 0);
+  assert.equal(payBudi.data.balance, beforeMine - 30000);
+  assert.equal(await budiBal(), beforeBudi + 30000);
+  const budiTxs = await req('GET', '/api/transactions?type=qris', { jar: 'budi' });
+  const masuk = budiTxs.data.transactions.find((x) => x.direction === 'credit');
+  assert.ok(masuk, 'Budi must have a QRIS credit entry');
+  assert.equal(masuk.amount, 30000);
+  assert.match(masuk.description, /QRIS masuk/);
+
+  // Legacy receive QR (no tag 62/05, only merchantId/ref) also credits.
+  const legacyPayload = buildQrisPayload({
+    name: 'Budi Santoso', city: 'Bekasi', amount: 5000,
+    merchantId: '2012932626', ref: 'CB2012932626',
+  });
+  const payLegacy = await req('POST', '/api/qris/pay', {
+    jar: 'demo', body: { payload: legacyPayload, pin: PIN },
+  });
+  assert.equal(payLegacy.data.credited, true);
+  assert.equal(await budiBal(), beforeBudi + 35000);
+
+  // (b) Own QR: debit + credit recorded, balance unchanged, fee Rp0.
+  const beforeOwn = await balance();
+  const ownPayload = buildQrisPayload({
+    name: 'Nasabah Demo', city: 'Jakarta', amount: 20000,
+    merchantId: myNumber, ref: `CB${myNumber}`, accountNumber: myNumber,
+  });
+  const payOwn = await req('POST', '/api/qris/pay', {
+    jar: 'demo', body: { payload: ownPayload, pin: PIN },
+  });
+  assert.equal(payOwn.status, 201);
+  assert.equal(payOwn.data.credited, true);
+  assert.equal(payOwn.data.ownAccount, true);
+  assert.equal(await balance(), beforeOwn);
+  const myQris = await req('GET', '/api/transactions?type=qris', { jar: 'demo' });
+  assert.ok(myQris.data.transactions.some(
+    (x) => x.direction === 'credit' && x.amount === 20000));
+
+  // (c) Demo merchant preset credits its settlement account.
+  const merchantPayload = buildQrisPayload({
+    name: 'Warung Kopi Chainly', city: 'Jakarta', amount: 25000,
+    merchantId: '1019000015', ref: 'DEMO1', accountNumber: '1019000015',
+  });
+  const payMerchant = await req('POST', '/api/qris/pay', {
+    jar: 'demo', body: { payload: merchantPayload, pin: PIN },
+  });
+  assert.equal(payMerchant.status, 201);
+  assert.equal(payMerchant.data.credited, true);
+  assert.equal(payMerchant.data.recipient.accountNumber, '1019000015');
+  assert.equal(payMerchant.data.recipientBalance, 1500000 + 25000);
+
+  // Destination account in payload but not opened: pending settlement.
+  const pendingPayload = buildQrisPayload({
+    name: 'Toko Belum Ada', city: 'Jakarta', amount: 7000,
+    merchantId: '9999999999', ref: 'CB9999999999', accountNumber: '9999999999',
+  });
+  const payPending = await req('POST', '/api/qris/pay', {
+    jar: 'demo', body: { payload: pendingPayload, pin: PIN },
+  });
+  assert.equal(payPending.status, 201);
+  assert.equal(payPending.data.credited, false);
+  assert.equal(payPending.data.settlementStatus, 'pending_account');
+
+  // Insufficient funds: nothing debited or credited.
+  const beforeIns = await balance();
+  const beforeBudiIns = await budiBal();
+  const bigPayload = buildQrisPayload({
+    name: 'Budi Santoso', city: 'Bekasi', amount: beforeIns + 1,
+    merchantId: '2012932626', ref: 'CB2012932626', accountNumber: '2012932626',
+  });
+  const payBig = await req('POST', '/api/qris/pay', {
+    jar: 'demo', body: { payload: bigPayload, pin: PIN },
+  });
+  assert.equal(payBig.status, 400);
+  assert.equal(payBig.data.code, 'INSUFFICIENT_BALANCE');
+  assert.equal(await balance(), beforeIns);
+  assert.equal(await budiBal(), beforeBudiIns);
+});

@@ -72,7 +72,7 @@ function crc16ccitt(str) {
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
 const tlv = (id, val) => `${id}${String(String(val).length).padStart(2, '0')}${val}`;
-function buildQrisPayload({ name, city, amount, merchantId, ref, mcc, postal } = {}) {
+function buildQrisPayload({ name, city, amount, merchantId, ref, mcc, postal, accountNumber } = {}) {
   const cleanName = String(name || 'MERCHANT').toUpperCase().replace(/[^A-Z0-9 .,&'-]/g, '').slice(0, 25) || 'MERCHANT';
   const cleanCity = String(city || 'JAKARTA').toUpperCase().replace(/[^A-Z0-9 .]/g, '').slice(0, 15) || 'JAKARTA';
   const mai = tlv('00', 'ID.CO.QRIS.WWW') + tlv('01', '9360091530123456789') +
@@ -81,7 +81,12 @@ function buildQrisPayload({ name, city, amount, merchantId, ref, mcc, postal } =
     tlv('52', mcc || '5411') + tlv('53', '360') +
     (amount ? tlv('54', String(Math.round(amount))) : '') +
     tlv('55', '01') + tlv('58', 'ID') + tlv('59', cleanName) + tlv('60', cleanCity) +
-    tlv('61', postal || '10110') + tlv('62', tlv('01', ref || 'CHAINLYBANK'));
+    tlv('61', postal || '10110') +
+    // Tag 62 (additional data): sub 01 = bill/reference label,
+    // sub 05 = ChainlyBank destination account so a QRIS payment can
+    // actually credit the receiver (demo routing, CRC-protected).
+    tlv('62', tlv('01', ref || 'CHAINLYBANK') +
+      (accountNumber ? tlv('05', `CB:${accountNumber}`) : ''));
   p += '6304';
   return p + crc16ccitt(p);
 }
@@ -105,9 +110,28 @@ function parseQrisPayload(str) {
     return { error: 'notqris' };
   }
   const amount = fields['54'] ? Math.round(parseFloat(fields['54'])) : 0;
+  const sub = (v) => {
+    const out = {}; let j = 0; const str = String(v || '');
+    while (j + 4 <= str.length) {
+      const id = str.slice(j, j + 2), len = parseInt(str.slice(j + 2, j + 4), 10);
+      if (!/^\d{2}$/.test(id) || Number.isNaN(len) || j + 4 + len > str.length) break;
+      out[id] = str.slice(j + 4, j + 4 + len); j += 4 + len;
+    }
+    return out;
+  };
+  const mai = sub(fields['26']), add = sub(fields['62']);
+  // Destination ChainlyBank account, newest format first, then the legacy
+  // receive-QR formats (tag 62/01 "CB<acct>", tag 26/02 merchantId=<acct>).
+  let destinationAccount = null;
+  const m05 = /^CB:(\d{10})$/.exec(add['05'] || '');
+  const m01 = /^CB(\d{10})$/.exec(add['01'] || '');
+  if (m05) destinationAccount = m05[1];
+  else if (m01) destinationAccount = m01[1];
+  else if (/^\d{10}$/.test(mai['02'] || '')) destinationAccount = mai['02'];
   return {
     name: fields['59'], city: fields['60'] || '', amount: amount > 0 ? amount : 0,
     dynamic: fields['01'] === '12', mcc: fields['52'] || '', payload: s, fields,
+    merchantId: mai['02'] || null, destinationAccount,
   };
 }
 

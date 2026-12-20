@@ -76,9 +76,41 @@ function seedFriends(db) {
   }
 }
 
+/* Demo QRIS merchants with real (demo) ChainlyBank settlement accounts, so
+   paying their QRIS actually credits the merchant. Numbers match the
+   static demo presets: branch + 90000x + Luhn check digit. */
+const MERCHANTS = [
+  { name: 'Warung Kopi Chainly', email: 'warungkopi@chainlybank.id', branchCode: '101', middle: '900001', balance: 1500000 },
+  { name: 'Toko Sari', email: 'tokosari@chainlybank.id', branchCode: '201', middle: '900002', balance: 2250000 },
+  { name: 'Kedai Arunika', email: 'kedaiarunika@chainlybank.id', branchCode: '301', middle: '900003', balance: 950000 },
+];
+function seedMerchants(db) {
+  for (const m of MERCHANTS) {
+    if (db.prepare('SELECT id FROM users WHERE email = ?').get(m.email)) continue;
+    const user = db.prepare(
+      'INSERT INTO users (name, email, password_hash, role, provider) VALUES (?, ?, ?, ?, ?)')
+      .run(m.name, m.email, hashPassword('chainlybank-demo'), 'customer', 'local');
+    const number = generateAccountNumber(m.branchCode, m.middle);
+    const account = db.prepare(`
+      INSERT INTO accounts (user_id, account_number, branch_code, balance, pin_hash, card_number_masked)
+      VALUES (?, ?, ?, ?, ?, '')`)
+      .run(user.lastInsertRowid, number, m.branchCode, m.balance, hashPin(DEMO_PIN));
+    const card = issueVirtualCard(db, {
+      userId: user.lastInsertRowid, accountId: account.lastInsertRowid, cardholderName: m.name,
+    });
+    db.prepare('UPDATE accounts SET card_number_masked = ? WHERE id = ?')
+      .run(card.card_number_masked, account.lastInsertRowid);
+    db.prepare(`
+      INSERT INTO transactions (account_id, type, direction, amount, fee, balance_after,
+        description, counterparty, reference) VALUES (?, 'opening', 'credit', ?, 0, ?, ?, ?, ?)`)
+      .run(account.lastInsertRowid, m.balance, m.balance,
+        'Setoran awal rekening merchant QRIS (demo)', 'ChainlyBank', reference());
+  }
+}
+
 function seed(db) {
   const existing = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
-  if (existing > 0) { seedFriends(db); return { seeded: false }; }
+  if (existing > 0) { seedFriends(db); seedMerchants(db); return { seeded: false }; }
 
   const insertUser = db.prepare(
     'INSERT INTO users (name, email, password_hash, role, provider) VALUES (?, ?, ?, ?, ?)');
@@ -137,6 +169,7 @@ function seed(db) {
   db.prepare('UPDATE accounts SET balance = ? WHERE id = ?').run(balance, accountId);
 
   seedFriends(db);
+  seedMerchants(db);
   return { seeded: true, demoAccountNumber: accountNumber, demoBalance: balance };
 }
 
@@ -148,6 +181,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  seed, seedFriends, FRIENDS, reference, OPENING_BALANCE, DEMO_PIN,
+  seed, seedFriends, seedMerchants, FRIENDS, MERCHANTS, reference, OPENING_BALANCE, DEMO_PIN,
   generateCardNumber, maskCardNumber, cardExpiry, generateCvv, issueVirtualCard,
 };

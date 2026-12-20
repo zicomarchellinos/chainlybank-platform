@@ -43,6 +43,17 @@ Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
   CRC16-CCITT validation (tags 00/01/26/52/53=360/54/55/58=ID/59/60/61/62/63).
   `POST /api/qris/pay` accepts a scanned `payload` (dynamic amount from
   tag 54 wins over any client amount) or the legacy merchant+amount.
+  **The money actually arrives at the destination**: the receive QR embeds
+  the destination ChainlyBank account in tag 62 subfield 05 (`CB:<acct>`,
+  legacy tag 62/01 `CB<acct>` and tag 26/02 merchantId also understood);
+  paying it atomically debits the payer (fee Rp0) and credits that
+  account with a `QRIS masuk` history entry — including your own QR
+  (debit + credit, balance unchanged) and the demo merchant settlement
+  accounts (Warung Kopi Chainly `1019000015`, Toko Sari `2019000021`,
+  Kedai Arunika `3019000037`). External merchant QRIS and
+  not-yet-opened destination accounts are recorded in the
+  `qris_settlements` ledger (`settled_external` / `pending_account`)
+  instead of vanishing.
   The live demo UI adds a real camera scanner (`getUserMedia` rear camera
   + inlined jsQR decoder, torch when supported), a scannable receive QR,
   image-upload decoding and manual payload entry.
@@ -118,7 +129,7 @@ for validation failures. Auth uses the `chainlybank_session` HttpOnly cookie.
 | `POST /api/ewallet/topup` | ✓ + account | `{ wallet: DANA\|OVO\|GoPay\|ShopeePay\|LinkAja, phone, amount, pin }` — fee per wallet, simulated recipient name |
 | `GET /api/pulsa/products` | – | Pulsa denominations + data package catalog |
 | `POST /api/pulsa` | ✓ + account | `{ phone, productId: pulsa-50000\|data-5gb\|…, pin }` — operator auto-detected from prefix |
-| `POST /api/qris/pay` | ✓ + account | `{ merchant, amount, pin }` or `{ payload, amount?, pin }` — EMVCo payload parsed + CRC-validated, dynamic tag-54 amount wins |
+| `POST /api/qris/pay` | ✓ + account | `{ merchant, amount, pin }` or `{ payload, amount?, pin }` — EMVCo payload parsed + CRC-validated, dynamic tag-54 amount wins; destination account in payload is credited (`credited: true`, fee Rp0) |
 | `GET /api/crypto/prices` | – | Simulated coin prices (IDR/USD, 24h change), fee rate, disclaimer |
 | `GET /api/crypto/holdings` | ✓ + account | Holdings with avg cost, value and P/L |
 | `POST /api/crypto/buy` | ✓ + account | `{ coin, amountIdr, pin }` — 0,1% fee inside the amount, min Rp10.000 |
