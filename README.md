@@ -51,6 +51,13 @@ Built with Node.js ≥ 22.5, Express (the only dependency) and the built-in
   Rp1,7 M, ETH Rp55 jt, SOL Rp3,5 jt, USDT Rp16.500, BNB Rp11 jt,
   XRP Rp35 rb), 0,1% buy/sell fee, per-account holdings with average
   cost and profit/loss. **Not real assets and not investment advice.**
+- **Desktop & mobile layouts** — the live demo is responsive: phones
+  (<768px) keep the mobile-app layout with bottom navigation, while
+  tablet/desktop (>=768px) gets a sidebar banking layout (13 menu items,
+  menu search, multi-column home, table-style history, wider QRIS scanner
+  and crypto pages). A manual **Otomatis / Mode Desktop / Mode Mobile**
+  toggle in Profil > Pengaturan forces either layout and persists in
+  localStorage (`chainlybank_layout`).
 - **Virtual debit card** — issued on KYC approval (and seeded for the demo
   user): 16-digit Luhn-valid number, expiry MM/YY (+4 years), 3-digit CVV,
   cardholder name from KYC. Masked everywhere except the PIN-gated reveal
